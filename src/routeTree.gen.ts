@@ -10,20 +10,20 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as BrowseRouteRouteImport } from './routes/_browse/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as AuthenticatedCompaniesRouteImport } from './routes/_authenticated/companies'
-import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
-import { Route as AuthenticatedWatchesRouteImport } from './routes/_authenticated/watches'
+import { Route as WatchesRouteImport } from './routes/watches'
+import { Route as BrowseCompaniesRouteImport } from './routes/_browse/companies'
+import { Route as BrowseDashboardRouteImport } from './routes/_browse/dashboard'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
-  id: '/_authenticated',
+const BrowseRouteRoute = BrowseRouteRouteImport.update({
+  id: '/_browse',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -36,71 +36,72 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedCompaniesRoute = AuthenticatedCompaniesRouteImport.update({
-  id: '/companies',
-  path: '/companies',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedWatchesRoute = AuthenticatedWatchesRouteImport.update({
+const WatchesRoute = WatchesRouteImport.update({
   id: '/watches',
   path: '/watches',
-  getParentRoute: () => AuthenticatedRouteRoute,
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BrowseCompaniesRoute = BrowseCompaniesRouteImport.update({
+  id: '/companies',
+  path: '/companies',
+  getParentRoute: () => BrowseRouteRoute,
+} as any)
+const BrowseDashboardRoute = BrowseDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => BrowseRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/companies': typeof AuthenticatedCompaniesRoute
-  '/dashboard': typeof AuthenticatedDashboardRoute
-  '/watches': typeof AuthenticatedWatchesRoute
+  '/watches': typeof WatchesRoute
+  '/companies': typeof BrowseCompaniesRoute
+  '/dashboard': typeof BrowseDashboardRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/companies': typeof AuthenticatedCompaniesRoute
-  '/dashboard': typeof AuthenticatedDashboardRoute
-  '/watches': typeof AuthenticatedWatchesRoute
+  '/watches': typeof WatchesRoute
+  '/companies': typeof BrowseCompaniesRoute
+  '/dashboard': typeof BrowseDashboardRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/_browse': typeof BrowseRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/_authenticated/companies': typeof AuthenticatedCompaniesRoute
-  '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
-  '/_authenticated/watches': typeof AuthenticatedWatchesRoute
+  '/watches': typeof WatchesRoute
+  '/_browse/companies': typeof BrowseCompaniesRoute
+  '/_browse/dashboard': typeof BrowseDashboardRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/auth' | '/reset-password' | '/companies' | '/dashboard' | '/watches'
+    '/' | '/auth' | '/reset-password' | '/watches' | '/companies' | '/dashboard'
   fileRoutesByTo: FileRoutesByTo
   to:
-    '/' | '/auth' | '/reset-password' | '/companies' | '/dashboard' | '/watches'
+    '/' | '/auth' | '/reset-password' | '/watches' | '/companies' | '/dashboard'
   id:
     | '__root__'
     | '/'
-    | '/_authenticated'
+    | '/_browse'
     | '/auth'
     | '/reset-password'
-    | '/_authenticated/companies'
-    | '/_authenticated/dashboard'
-    | '/_authenticated/watches'
+    | '/watches'
+    | '/_browse/companies'
+    | '/_browse/dashboard'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  BrowseRouteRoute: typeof BrowseRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  WatchesRoute: typeof WatchesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -112,11 +113,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated': {
-      id: '/_authenticated'
+    '/_browse': {
+      id: '/_browse'
       path: ''
       fullPath: '/'
-      preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      preLoaderRoute: typeof BrowseRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -133,50 +134,50 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/companies': {
-      id: '/_authenticated/companies'
-      path: '/companies'
-      fullPath: '/companies'
-      preLoaderRoute: typeof AuthenticatedCompaniesRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/dashboard': {
-      id: '/_authenticated/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/watches': {
-      id: '/_authenticated/watches'
+    '/watches': {
+      id: '/watches'
       path: '/watches'
       fullPath: '/watches'
-      preLoaderRoute: typeof AuthenticatedWatchesRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
+      preLoaderRoute: typeof WatchesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_browse/companies': {
+      id: '/_browse/companies'
+      path: '/companies'
+      fullPath: '/companies'
+      preLoaderRoute: typeof BrowseCompaniesRouteImport
+      parentRoute: typeof BrowseRouteRoute
+    }
+    '/_browse/dashboard': {
+      id: '/_browse/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof BrowseDashboardRouteImport
+      parentRoute: typeof BrowseRouteRoute
     }
   }
 }
 
-interface AuthenticatedRouteRouteChildren {
-  AuthenticatedCompaniesRoute: typeof AuthenticatedCompaniesRoute
-  AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
-  AuthenticatedWatchesRoute: typeof AuthenticatedWatchesRoute
+interface BrowseRouteRouteChildren {
+  BrowseCompaniesRoute: typeof BrowseCompaniesRoute
+  BrowseDashboardRoute: typeof BrowseDashboardRoute
 }
 
-const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
-  AuthenticatedCompaniesRoute: AuthenticatedCompaniesRoute,
-  AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
-  AuthenticatedWatchesRoute: AuthenticatedWatchesRoute,
+const BrowseRouteRouteChildren: BrowseRouteRouteChildren = {
+  BrowseCompaniesRoute: BrowseCompaniesRoute,
+  BrowseDashboardRoute: BrowseDashboardRoute,
 }
 
-const AuthenticatedRouteRouteWithChildren =
-  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+const BrowseRouteRouteWithChildren = BrowseRouteRoute._addFileChildren(
+  BrowseRouteRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  BrowseRouteRoute: BrowseRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  WatchesRoute: WatchesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,4 +1,5 @@
-// Pure rules for matching listings to a watch and for spotting duplicates.
+// Pure rules for matching listings to a watch or a country and for spotting duplicates.
+import { COUNTRIES, COUNTRY_PLACES, type Country } from "./countries";
 
 export type RawJob = {
   title: string;
@@ -113,4 +114,12 @@ export function matchesPlace(location: string, places: string[]): boolean {
     const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return new RegExp(`(^|[^a-z0-9])${escaped}($|[^a-z0-9])`).test(text);
   });
+}
+
+/** Which covered country a listing is in, or null when it is in neither. */
+export function countryOf(location: string): Country | null {
+  // The country's own name wins over a city name ("Córdoba, Argentina", "Barcelona, Spain").
+  for (const country of COUNTRIES) if (matchesPlace(location, [country])) return country;
+  for (const country of COUNTRIES) if (matchesPlace(location, COUNTRY_PLACES[country])) return country;
+  return null;
 }

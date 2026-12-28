@@ -33,5 +33,6 @@ use the editor.
 
 - Job sources are fetched only on the server (`src/lib/job-sources.server.ts`), from public ATS APIs, RSS/JSON feeds or careers pages. LinkedIn URLs are never fetched: scraping it is blocked and against the user's instruction.
 - Matching and dedupe rules are pure functions in `src/lib/job-matching.ts` with tests in `src/test/`; change the rule and its test together.
-- Signed-in pages live under `src/routes/_authenticated/` (client-rendered) and read/write through the browser Cloud client under RLS; only the job check runs as a server function with `requireSupabaseAuth`.
+- Companies and offers are public: pages under `src/routes/_browse/` (client-rendered) are open to everyone and read through the browser Cloud client with anon SELECT policies; there is no admin section. Signed-in people add companies (they own those rows), keep private marks in `job_marks`, and trigger `refreshOffers`, the server function (with `requireSupabaseAuth`) that writes shared offers through the service role.
+- Only Argentina and Spain are covered (`src/lib/countries.ts`); `countryOf` in `job-matching.ts` decides which listings are kept.
 - Company suggestions (`src/lib/company-suggestions.server.ts`) ask the Lovable AI Gateway (with web search) for candidates, then keep only those whose job board was fetched and has listings in the country: model output is never shown unverified.

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { ExternalLink, Pencil, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -26,13 +26,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { companiesQuery, type Company } from "@/lib/queries";
 
-export const Route = createFileRoute("/_authenticated/companies")({
+export const Route = createFileRoute("/_browse/companies")({
   head: () => ({
     meta: [
       { title: "Companies — Job Watcher" },
-      { name: "description", content: "The companies you follow and where their job offers are published." },
+      { name: "description", content: "Companies hiring in Argentina and Spain, each with its public job board." },
       { property: "og:title", content: "Companies — Job Watcher" },
-      { property: "og:description", content: "The companies you follow and where their job offers are published." },
+      { property: "og:description", content: "Companies hiring in Argentina and Spain, each with its public job board." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -61,6 +61,7 @@ const EMPTY: FormState = { name: "", linkedin_url: "", careers_url: "", notes: "
 
 function CompaniesPage() {
   const { data: companies } = useSuspenseQuery(companiesQuery);
+  const { user } = Route.useRouteContext();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<Company | "new" | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY);
@@ -87,9 +88,7 @@ function CompaniesPage() {
       if (input.id) {
         const { error } = await supabase.from("companies").update(row).eq("id", input.id);
         if (error) throw error;
-        // Keep the company name on its saved jobs in step.
-        const { error: jobsError } = await supabase.from("jobs").update({ company_name: row.name }).eq("company_id", input.id);
-        if (jobsError) throw jobsError;
+        // The database keeps the company name on its offers in step.
       } else {
         const { error } = await supabase.from("companies").insert(row);
         if (error) throw error;
@@ -127,11 +126,17 @@ function CompaniesPage() {
     <div>
       <PageHeader
         title="Companies"
-        description="The companies you follow, and the public page where each one lists its openings."
+        description="The shared list everyone sees, and the public page where each company lists its openings."
         action={
-          <Button onClick={() => setFinding(true)}>
-            <Search /> Find companies
-          </Button>
+          user ? (
+            <Button onClick={() => setFinding(true)}>
+              <Search /> Find companies
+            </Button>
+          ) : (
+            <Button asChild variant="outline">
+              <Link to="/auth">Sign in to add companies</Link>
+            </Button>
+          )
         }
       />
 
@@ -139,11 +144,17 @@ function CompaniesPage() {
         <div className="rounded-lg border border-dashed border-border bg-card p-10 text-center">
           <h2 className="font-display text-2xl text-foreground">No companies yet</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-            Pick a country and Job Watcher suggests companies hiring there, each one checked against its public job board. Add the ones you like in one go.
+            Pick Argentina or Spain and Job Watcher suggests companies hiring there, each one checked against its public job board.
           </p>
-          <Button className="mt-4" onClick={() => setFinding(true)}>
-            <Search /> Find companies
-          </Button>
+          {user ? (
+            <Button className="mt-4" onClick={() => setFinding(true)}>
+              <Search /> Find companies
+            </Button>
+          ) : (
+            <Button asChild className="mt-4">
+              <Link to="/auth">Sign in to add companies</Link>
+            </Button>
+          )}
         </div>
       ) : (
         <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
@@ -176,7 +187,8 @@ function CompaniesPage() {
                 )}
                 {company.notes && <p className="mt-1.5 whitespace-pre-line text-sm text-muted-foreground">{company.notes}</p>}
               </div>
-              <div className="flex shrink-0 gap-1">
+              {/* Only the person who added a company can change or remove it. */}
+              <div className={user?.id === company.user_id ? "flex shrink-0 gap-1" : "hidden"}>
                 <Button variant="ghost" size="icon-sm" aria-label={`Edit ${company.name}`} onClick={() => open(company)}>
                   <Pencil />
                 </Button>
@@ -232,7 +244,7 @@ function CompaniesPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="company-notes">Notes (optional)</Label>
+              <Label htmlFor="company-notes">Notes (optional, visible to everyone)</Label>
               <Textarea id="company-notes" rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} maxLength={1000} />
             </div>
             <DialogFooter>
@@ -251,7 +263,7 @@ function CompaniesPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {deleting?.name}?</AlertDialogTitle>
-            <AlertDialogDescription>This also removes every job found for this company. It can't be undone.</AlertDialogDescription>
+            <AlertDialogDescription>This also removes every offer found for this company, for everyone. It can't be undone.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>

@@ -66,10 +66,44 @@ export type Database = {
         }
         Relationships: []
       }
+      job_marks: {
+        Row: {
+          created_at: string
+          job_id: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          job_id: string
+          status: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          job_id?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_marks_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       jobs: {
         Row: {
           company_id: string
           company_name: string
+          country: string | null
           created_at: string
           first_seen_at: string
           id: string
@@ -86,6 +120,7 @@ export type Database = {
         Insert: {
           company_id: string
           company_name: string
+          country?: string | null
           created_at?: string
           first_seen_at?: string
           id?: string
@@ -101,6 +136,7 @@ export type Database = {
         Update: {
           company_id?: string
           company_name?: string
+          country?: string | null
           created_at?: string
           first_seen_at?: string
           id?: string

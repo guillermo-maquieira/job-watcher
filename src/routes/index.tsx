@@ -8,10 +8,10 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Job Watcher — new offers from the companies you care about" },
-      { name: "description", content: "Pick a location and a role, list the companies you follow, and see every new job offer they publish." },
-      { property: "og:title", content: "Job Watcher — new offers from the companies you care about" },
-      { property: "og:description", content: "Pick a location and a role, list the companies you follow, and see every new job offer they publish." },
+      { title: "Job Watcher — new job offers in Argentina and Spain" },
+      { name: "description", content: "Browse new job offers from companies hiring in Argentina and Spain, read straight from their public job boards. No account needed." },
+      { property: "og:title", content: "Job Watcher — new job offers in Argentina and Spain" },
+      { property: "og:description", content: "Browse new job offers from companies hiring in Argentina and Spain, read straight from their public job boards. No account needed." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -20,9 +20,9 @@ export const Route = createFileRoute("/")({
 });
 
 const STEPS = [
-  { icon: Building2, title: "List your companies", text: "Add each company with its careers page or job board link." },
-  { icon: MapPin, title: "Set a watch", text: "Choose a city, a country or remote, and the roles you want." },
-  { icon: Radar, title: "Find jobs", text: "One click checks every company and flags what's new since last time." },
+  { icon: MapPin, title: "Argentina and Spain", text: "Every offer listed is located in one of the two countries." },
+  { icon: Building2, title: "Real companies", text: "Each company is on the list because its public job board was read and had openings there." },
+  { icon: Radar, title: "Open to everyone", text: "Browse and filter without an account. Sign in only to save offers or mark the ones you applied to." },
 ];
 
 function Index() {
@@ -36,22 +36,22 @@ function Index() {
       <header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-6">
         <span className="font-display text-2xl text-foreground">Job Watcher</span>
         <Button asChild variant="outline" size="sm">
-          {signedIn ? <Link to="/dashboard">Open dashboard</Link> : <Link to="/auth">Sign in</Link>}
+          {signedIn ? <Link to="/dashboard">Open offers</Link> : <Link to="/auth">Sign in</Link>}
         </Button>
       </header>
 
       <main className="mx-auto max-w-5xl px-6 pb-24 pt-12 sm:pt-20">
-        <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">Your shortlist, checked on demand</p>
+        <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">Argentina · Spain · open to everyone</p>
         <h1 className="mt-4 max-w-3xl font-display text-5xl leading-[1.05] text-foreground sm:text-7xl">
-          Know the moment a company you like starts <span className="bg-highlight px-2 text-highlight-foreground">hiring</span> near you.
+          See who is <span className="bg-highlight px-2 text-highlight-foreground">hiring</span> in Argentina and Spain right now.
         </h1>
         <p className="mt-6 max-w-xl text-lg text-muted-foreground">
-          Job Watcher reads the public job boards of the companies you follow and shows you only the offers that match your location and role.
+          Job Watcher reads the public job boards of real companies and lists the offers located in Argentina or Spain. No account needed to browse.
         </p>
         <div className="mt-8">
           <Button asChild size="lg">
-            <Link to={signedIn ? "/dashboard" : "/auth"}>
-              {signedIn ? "Open dashboard" : "Get started"} <ArrowRight className="size-4" />
+            <Link to="/dashboard">
+              Browse offers <ArrowRight className="size-4" />
             </Link>
           </Button>
         </div>

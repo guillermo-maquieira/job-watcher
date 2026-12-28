@@ -1,16 +1,17 @@
-// Countries offered when looking for companies to follow.
-export const COUNTRIES = [
-  "Argentina", "Australia", "Austria", "Belgium", "Brazil", "Bulgaria", "Canada", "Chile", "China", "Colombia",
-  "Costa Rica", "Croatia", "Czech Republic", "Denmark", "Ecuador", "Egypt", "Estonia", "Finland", "France", "Germany",
-  "Greece", "Hong Kong", "Hungary", "India", "Indonesia", "Ireland", "Israel", "Italy", "Japan", "Kenya",
-  "Latvia", "Lithuania", "Luxembourg", "Malaysia", "Mexico", "Morocco", "Netherlands", "New Zealand", "Nigeria", "Norway",
-  "Pakistan", "Panama", "Paraguay", "Peru", "Philippines", "Poland", "Portugal", "Romania", "Saudi Arabia", "Serbia",
-  "Singapore", "Slovakia", "Slovenia", "South Africa", "South Korea", "Spain", "Sweden", "Switzerland", "Taiwan", "Thailand",
-  "Turkey", "Ukraine", "United Arab Emirates", "United Kingdom", "United States", "Uruguay", "Venezuela", "Vietnam",
-] as const;
+// The only countries Job Watcher covers, and the place names a listing uses for each.
+export const COUNTRIES = ["Argentina", "Spain"] as const;
 
 export type Country = (typeof COUNTRIES)[number];
 
 export function isCountry(value: string): value is Country {
   return (COUNTRIES as readonly string[]).includes(value);
 }
+
+// Cities shared with other countries (Córdoba, Valencia, Santa Fe, Guadalajara…) are left out on purpose.
+export const COUNTRY_PLACES: Record<Country, string[]> = {
+  Argentina: ["Argentina", "Buenos Aires", "CABA", "Rosario", "Mendoza", "La Plata", "Mar del Plata", "Tucumán", "Neuquén", "Bahía Blanca", "Bariloche", "Tandil"],
+  Spain: [
+    "Spain", "España", "Madrid", "Barcelona", "Sevilla", "Seville", "Málaga", "Bilbao", "Zaragoza", "Alicante", "Mallorca", "Vigo", "Gijón",
+    "A Coruña", "Las Palmas", "Tenerife", "Murcia", "Valladolid", "Pamplona", "Donostia", "San Sebastián", "Catalonia", "Cataluña", "Andalucía", "Canary Islands",
+  ],
+};

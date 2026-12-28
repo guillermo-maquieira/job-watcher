@@ -1,8 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
-import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { dedupeJobs, matchesWatch, parseTerms } from "./job-matching";
+import { COUNTRIES } from "./countries";
+import { countryOf, dedupeJobs, type RawJob } from "./job-matching";
+import { detectSource } from "./job-source-detect";
 import { fetchCompanyJobs } from "./job-sources.server";
 
 export type CompanyCheckResult = {
@@ -16,10 +17,11 @@ export type CompanyCheckResult = {
   added: number;
 };
 
-export type WatchCheckResult = {
+export type RefreshResult = {
   checkedAt: string;
   added: number;
-  skipped: number;
+  /** Companies not reached in this run; the next run starts with them. */
+  remaining: number;
   results: CompanyCheckResult[];
 };
 
@@ -27,40 +29,50 @@ const MAX_COMPANIES = 40;
 const MAX_MATCHES_PER_COMPANY = 300;
 const CONCURRENCY = 3;
 
-export const runWatchCheck = createServerFn({ method: "POST" })
+/**
+ * Reads the job boards of the shared company list and saves the offers located in
+ * Argentina or Spain. Any signed-in person may run it; the list and offers are public,
+ * so the writes go through the service role after the caller is verified.
+ */
+export const refreshOffers = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ watchId: z.uuid() }).parse(input))
-  .handler(async ({ data, context }): Promise<WatchCheckResult> => {
+  .handler(async ({ context }): Promise<RefreshResult> => {
     const { supabase, userId } = context;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { data: watch, error: watchError } = await supabase
-      .from("watches")
-      .select("id, location, include_remote, keywords, company_ids")
-      .eq("id", data.watchId)
-      .maybeSingle();
-    if (watchError) throw new Error("Couldn't load this watch.");
-    if (!watch) throw new Error("This watch no longer exists.");
+    // Least recently checked first, so repeated runs work through a long list.
+    const {
+      data: companies,
+      error: companiesError,
+      count,
+    } = await supabase
+      .from("companies")
+      .select("id, name, careers_url", { count: "exact" })
+      .order("last_checked_at", { ascending: true, nullsFirst: true })
+      .order("id")
+      .limit(MAX_COMPANIES);
+    if (companiesError) throw new Error("Couldn't load the companies.");
 
-    let companyQuery = supabase.from("companies").select("id, name, careers_url").order("name").limit(MAX_COMPANIES + 1);
-    if (watch.company_ids.length > 0) companyQuery = companyQuery.in("id", watch.company_ids);
-    const { data: companyRows, error: companiesError } = await companyQuery;
-    if (companiesError) throw new Error("Couldn't load your companies.");
-
-    const companies = companyRows.slice(0, MAX_COMPANIES);
-    const skipped = companyRows.length - companies.length;
+    const remaining = Math.max(0, (count ?? companies.length) - companies.length);
     const checkedAt = new Date().toISOString();
-    const rule = { location: watch.location, includeRemote: watch.include_remote, keywords: watch.keywords };
-    const terms = parseTerms(watch.keywords);
-    const places = parseTerms(watch.location);
-    // Sent only to sources that search on their side, to narrow very large job boards.
-    const searchText = terms.length === 1 ? (terms[0] ?? "") : terms.length === 0 && places.length === 1 && !watch.include_remote ? (places[0] ?? "") : "";
 
     const checkCompany = async (company: (typeof companies)[number]): Promise<CompanyCheckResult> => {
-      const fetched = await fetchCompanyJobs(company.careers_url, searchText);
+      // Workday searches on its side, so it is asked once per country; other sources return everything.
+      const searches: readonly string[] = detectSource(company.careers_url ?? "")?.kind === "workday" ? COUNTRIES : [""];
+      let fetched = await fetchCompanyJobs(company.careers_url, searches[0] ?? "");
+      const found: RawJob[] = [...fetched.jobs];
+      for (const text of searches.slice(1)) {
+        const more = await fetchCompanyJobs(company.careers_url, text);
+        if (more.status === "ok") {
+          found.push(...more.jobs);
+          if (fetched.status !== "ok") fetched = more;
+        }
+      }
+
       let status = fetched.status;
       let message = fetched.message;
       let added = 0;
-      const matches = fetched.jobs.filter((item) => matchesWatch(item, rule)).slice(0, MAX_MATCHES_PER_COMPANY);
+      const matches = found.filter((item) => countryOf(item.location) !== null).slice(0, MAX_MATCHES_PER_COMPANY);
 
       if (status === "ok" && matches.length > 0) {
         const existing: { url: string; title: string; location: string }[] = [];
@@ -78,7 +90,7 @@ export const runWatchCheck = createServerFn({ method: "POST" })
 
         const fresh = dedupeJobs(company.name, matches, existing);
         for (let start = 0; start < fresh.length; start += 200) {
-          const { data: inserted, error } = await supabase
+          const { data: inserted, error } = await supabaseAdmin
             .from("jobs")
             .upsert(
               fresh.slice(start, start + 200).map((item) => ({
@@ -87,13 +99,13 @@ export const runWatchCheck = createServerFn({ method: "POST" })
                 company_name: company.name,
                 title: item.title,
                 location: item.location,
+                country: countryOf(item.location),
                 url: item.url,
                 posted_at: item.postedAt,
-                status: "new",
                 source: fetched.source,
                 first_seen_at: checkedAt,
               })),
-              { onConflict: "user_id,url", ignoreDuplicates: true },
+              { onConflict: "url", ignoreDuplicates: true },
             )
             .select("id");
           if (error) {
@@ -106,20 +118,20 @@ export const runWatchCheck = createServerFn({ method: "POST" })
         }
       }
 
-      const { error: updateError } = await supabase
+      const { error: updateError } = await supabaseAdmin
         .from("companies")
         .update({
           last_checked_at: checkedAt,
           last_check_status: status,
           last_check_source: fetched.source,
           last_check_message: message,
-          last_check_total: fetched.jobs.length,
+          last_check_total: found.length,
           last_check_matched: matches.length,
         })
         .eq("id", company.id);
       if (updateError) console.error("company status update failed", updateError);
 
-      return { companyId: company.id, name: company.name, status, source: fetched.source, message, total: fetched.jobs.length, matched: matches.length, added };
+      return { companyId: company.id, name: company.name, status, source: fetched.source, message, total: found.length, matched: matches.length, added };
     };
 
     // Limit lives inside the request: at most CONCURRENCY companies in flight.
@@ -140,8 +152,5 @@ export const runWatchCheck = createServerFn({ method: "POST" })
     };
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, companies.length) }, worker));
 
-    const { error: watchUpdateError } = await supabase.from("watches").update({ last_checked_at: checkedAt }).eq("id", watch.id);
-    if (watchUpdateError) console.error("watch update failed", watchUpdateError);
-
-    return { checkedAt, added: results.reduce((sum, item) => sum + item.added, 0), skipped, results };
+    return { checkedAt, added: results.reduce((sum, item) => sum + item.added, 0), remaining, results };
   });

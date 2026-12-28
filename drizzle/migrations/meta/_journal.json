@@ -15,6 +15,20 @@
       "when": 1798490505799,
       "tag": "0001_create_user_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798492218620,
+      "tag": "0002_public_companies_jobs_and_job_marks",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798492495645,
+      "tag": "0003_lock_shared_jobs_writes",
+      "breakpoints": true
     }
   ]
 }

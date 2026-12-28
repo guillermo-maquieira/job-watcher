@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { dedupeJobs, matchesPlace, matchesWatch, normalizeJobUrl, type RawJob } from "@/lib/job-matching";
+import { countryOf, dedupeJobs, matchesPlace, matchesWatch, normalizeJobUrl, type RawJob } from "@/lib/job-matching";
+import { COUNTRIES, isCountry } from "@/lib/countries";
 import { detectSource } from "@/lib/job-source-detect";
 import { parseFeed } from "@/lib/job-sources.server";
 
@@ -91,5 +92,23 @@ describe("matchesPlace", () => {
     expect(matchesPlace("Perugia, Italy", ["Peru"])).toBe(false);
     expect(matchesPlace("Dukinfield", ["UK"])).toBe(false);
     expect(matchesPlace("Dublin, Ireland", ["Argentina", "Buenos Aires"])).toBe(false);
+  });
+});
+
+describe("countries covered", () => {
+  it("only offers Argentina and Spain", () => {
+    expect([...COUNTRIES]).toEqual(["Argentina", "Spain"]);
+    expect(isCountry("Spain")).toBe(true);
+    expect(isCountry("Germany")).toBe(false);
+  });
+
+  it("files a listing under Argentina or Spain, and drops the rest", () => {
+    expect(countryOf("San Isidro, Provincia de Buenos Aires, Argentina")).toBe("Argentina");
+    expect(countryOf("Remote - Buenos Aires")).toBe("Argentina");
+    expect(countryOf("Madrid, Comunidad de Madrid")).toBe("Spain");
+    expect(countryOf("Barcelona, España")).toBe("Spain");
+    expect(countryOf("Córdoba, Argentina")).toBe("Argentina");
+    expect(countryOf("Dublin, Ireland")).toBeNull();
+    expect(countryOf("West Memphis, AR, United States")).toBeNull();
   });
 });
