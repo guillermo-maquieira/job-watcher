@@ -29,6 +29,20 @@
       "when": 1798492495645,
       "tag": "0003_lock_shared_jobs_writes",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798493938453,
+      "tag": "0004_public_only_roles_cities",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798494104772,
+      "tag": "0005_company_discovery",
+      "breakpoints": true
     }
   ]
 }

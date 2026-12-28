@@ -1,5 +1,5 @@
 // Pure rules for matching listings to a watch or a country and for spotting duplicates.
-import { COUNTRIES, COUNTRY_PLACES, type Country } from "./countries";
+import { COUNTRIES, COUNTRY_CITIES, COUNTRY_PLACES, type Country } from "./countries";
 
 export type RawJob = {
   title: string;
@@ -122,4 +122,60 @@ export function countryOf(location: string): Country | null {
   for (const country of COUNTRIES) if (matchesPlace(location, [country])) return country;
   for (const country of COUNTRIES) if (matchesPlace(location, COUNTRY_PLACES[country])) return country;
   return null;
+}
+
+/** City shown in the location pick-list for listings that name no covered city but are remote. */
+export const REMOTE_CITY = "Remote";
+
+/** The covered city a listing is in, "Remote" for a remote one that names none, else null. */
+export function cityOf(job: Pick<RawJob, "location" | "title">): string | null {
+  for (const country of COUNTRIES) {
+    for (const entry of COUNTRY_CITIES[country]) {
+      if (matchesPlace(job.location, entry.names ?? [entry.city])) return entry.city;
+    }
+  }
+  return isRemoteJob({ ...job, remote: false }) ? REMOTE_CITY : null;
+}
+
+/**
+ * Role groups for the role pick-list, in matching order: the first group with a term in the
+ * title wins, so "Technical Recruiter" is People & HR and "Data Engineer" is Data & AI.
+ * Terms are English and Spanish, written without accents.
+ */
+export const ROLES = [
+  { role: "People & HR", emoji: "🧑‍💼", terms: ["recruit", "talent", "people", "hr", "human resources", "recursos humanos", "rrhh", "seleccion"] },
+  { role: "Data & AI", emoji: "📊", terms: ["data", "datos", "analytics", "machine learning", "ml", "ai", "ia", "scientist", "business intelligence", "bi"] },
+  {
+    role: "Engineering",
+    emoji: "💻",
+    terms: ["engineer", "ingenier", "developer", "desarrollador", "programador", "software", "devops", "sre", "qa", "frontend", "backend", "front end", "back end", "fullstack", "full stack", "architect", "arquitect", "cybersecurity", "ciberseguridad", "tech lead", "android", "ios", "cloud", "infrastructure", "infraestructura", "tester", "sysadmin"],
+  },
+  { role: "Design", emoji: "🎨", terms: ["design", "diseno", "disenador", "ux", "ui", "creative", "creativo", "illustrat", "art director"] },
+  { role: "Marketing", emoji: "📣", terms: ["marketing", "growth", "seo", "sem", "content", "contenido", "brand", "marca", "social media", "community", "comunicacion", "communications", "copywriter"] },
+  { role: "Sales", emoji: "🤝", terms: ["sales", "ventas", "vendedor", "account executive", "account manager", "ejecutivo de cuentas", "business development", "bdr", "sdr", "comercial", "partnerships", "revenue"] },
+  { role: "Customer Support", emoji: "🎧", terms: ["support", "soporte", "customer success", "customer service", "customer experience", "customer care", "atencion al cliente", "help desk"] },
+  { role: "Finance", emoji: "💰", terms: ["finance", "finanzas", "financial", "financiero", "accountant", "accounting", "contable", "contador", "tax", "treasury", "tesoreria", "payroll", "controller", "audit", "billing", "facturacion"] },
+  { role: "Legal", emoji: "⚖️", terms: ["legal", "counsel", "lawyer", "abogad", "compliance", "paralegal", "privacy"] },
+  { role: "Product", emoji: "🧭", terms: ["product", "producto", "program manager", "project manager", "scrum", "agile"] },
+  { role: "Operations", emoji: "⚙️", terms: ["operations", "operaciones", "ops", "logistic", "supply chain", "administra", "office", "assistant", "asistente", "procurement", "compras", "strategy", "estrategia"] },
+] as const;
+
+export const OTHER_ROLE = { role: "Other", emoji: "🗂️" } as const;
+export type Role = (typeof ROLES)[number]["role"] | typeof OTHER_ROLE.role;
+
+/** Short terms ("ai", "qa") must be whole words; longer ones may start a word ("design" in "designer"). */
+function titleHasTerm(title: string, term: string): boolean {
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^a-z0-9])${escaped}${term.length <= 3 ? "($|[^a-z0-9])" : ""}`).test(title);
+}
+
+/** Which role group a job title belongs to. */
+export function roleOf(title: string): Role {
+  const text = normalizeText(title);
+  for (const group of ROLES) if (group.terms.some((term) => titleHasTerm(text, term))) return group.role;
+  return OTHER_ROLE.role;
+}
+
+export function roleEmoji(role: string | null): string {
+  return ROLES.find((group) => group.role === role)?.emoji ?? OTHER_ROLE.emoji;
 }

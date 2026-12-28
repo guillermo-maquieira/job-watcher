@@ -16,6 +16,8 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as WatchesRouteImport } from './routes/watches'
 import { Route as BrowseCompaniesRouteImport } from './routes/_browse/companies'
 import { Route as BrowseDashboardRouteImport } from './routes/_browse/dashboard'
+import { Route as ApiPublicCompaniesDiscoverRouteImport } from './routes/api/public/companies/discover'
+import { Route as ApiPublicJobsRefreshRouteImport } from './routes/api/public/jobs/refresh'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -51,6 +53,17 @@ const BrowseDashboardRoute = BrowseDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => BrowseRouteRoute,
 } as any)
+const ApiPublicCompaniesDiscoverRoute =
+  ApiPublicCompaniesDiscoverRouteImport.update({
+    id: '/api/public/companies/discover',
+    path: '/api/public/companies/discover',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicJobsRefreshRoute = ApiPublicJobsRefreshRouteImport.update({
+  id: '/api/public/jobs/refresh',
+  path: '/api/public/jobs/refresh',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -59,6 +72,8 @@ export interface FileRoutesByFullPath {
   '/watches': typeof WatchesRoute
   '/companies': typeof BrowseCompaniesRoute
   '/dashboard': typeof BrowseDashboardRoute
+  '/api/public/companies/discover': typeof ApiPublicCompaniesDiscoverRoute
+  '/api/public/jobs/refresh': typeof ApiPublicJobsRefreshRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -67,6 +82,8 @@ export interface FileRoutesByTo {
   '/watches': typeof WatchesRoute
   '/companies': typeof BrowseCompaniesRoute
   '/dashboard': typeof BrowseDashboardRoute
+  '/api/public/companies/discover': typeof ApiPublicCompaniesDiscoverRoute
+  '/api/public/jobs/refresh': typeof ApiPublicJobsRefreshRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -77,14 +94,30 @@ export interface FileRoutesById {
   '/watches': typeof WatchesRoute
   '/_browse/companies': typeof BrowseCompaniesRoute
   '/_browse/dashboard': typeof BrowseDashboardRoute
+  '/api/public/companies/discover': typeof ApiPublicCompaniesDiscoverRoute
+  '/api/public/jobs/refresh': typeof ApiPublicJobsRefreshRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/auth' | '/reset-password' | '/watches' | '/companies' | '/dashboard'
+    | '/'
+    | '/auth'
+    | '/reset-password'
+    | '/watches'
+    | '/companies'
+    | '/dashboard'
+    | '/api/public/companies/discover'
+    | '/api/public/jobs/refresh'
   fileRoutesByTo: FileRoutesByTo
   to:
-    '/' | '/auth' | '/reset-password' | '/watches' | '/companies' | '/dashboard'
+    | '/'
+    | '/auth'
+    | '/reset-password'
+    | '/watches'
+    | '/companies'
+    | '/dashboard'
+    | '/api/public/companies/discover'
+    | '/api/public/jobs/refresh'
   id:
     | '__root__'
     | '/'
@@ -94,6 +127,8 @@ export interface FileRouteTypes {
     | '/watches'
     | '/_browse/companies'
     | '/_browse/dashboard'
+    | '/api/public/companies/discover'
+    | '/api/public/jobs/refresh'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -102,6 +137,8 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   WatchesRoute: typeof WatchesRoute
+  ApiPublicCompaniesDiscoverRoute: typeof ApiPublicCompaniesDiscoverRoute
+  ApiPublicJobsRefreshRoute: typeof ApiPublicJobsRefreshRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -155,6 +192,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BrowseDashboardRouteImport
       parentRoute: typeof BrowseRouteRoute
     }
+    '/api/public/companies/discover': {
+      id: '/api/public/companies/discover'
+      path: '/api/public/companies/discover'
+      fullPath: '/api/public/companies/discover'
+      preLoaderRoute: typeof ApiPublicCompaniesDiscoverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/jobs/refresh': {
+      id: '/api/public/jobs/refresh'
+      path: '/api/public/jobs/refresh'
+      fullPath: '/api/public/jobs/refresh'
+      preLoaderRoute: typeof ApiPublicJobsRefreshRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -178,6 +229,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   WatchesRoute: WatchesRoute,
+  ApiPublicCompaniesDiscoverRoute: ApiPublicCompaniesDiscoverRoute,
+  ApiPublicJobsRefreshRoute: ApiPublicJobsRefreshRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { countryOf, dedupeJobs, matchesPlace, matchesWatch, normalizeJobUrl, type RawJob } from "@/lib/job-matching";
+import { cityOf, countryOf, dedupeJobs, roleOf, matchesPlace, matchesWatch, normalizeJobUrl, type RawJob } from "@/lib/job-matching";
 import { COUNTRIES, isCountry } from "@/lib/countries";
 import { detectSource } from "@/lib/job-source-detect";
 import { parseFeed } from "@/lib/job-sources.server";
@@ -110,5 +110,32 @@ describe("countries covered", () => {
     expect(countryOf("Córdoba, Argentina")).toBe("Argentina");
     expect(countryOf("Dublin, Ireland")).toBeNull();
     expect(countryOf("West Memphis, AR, United States")).toBeNull();
+  });
+});
+
+describe("pick-list groups", () => {
+  it("files a title under a role group", () => {
+    expect(roleOf("Senior Software Engineer, Payments")).toBe("Engineering");
+    expect(roleOf("Desarrollador Backend")).toBe("Engineering");
+    expect(roleOf("Data Engineer")).toBe("Data & AI");
+    expect(roleOf("Technical Recruiter")).toBe("People & HR");
+    expect(roleOf("Diseñador UX")).toBe("Design");
+    expect(roleOf("Product Marketing Manager")).toBe("Marketing");
+    expect(roleOf("Account Executive, Iberia")).toBe("Sales");
+    expect(roleOf("Product Manager")).toBe("Product");
+    expect(roleOf("Customer Success Manager")).toBe("Customer Support");
+    expect(roleOf("Chef")).toBe("Other");
+  });
+
+  it("only matches short terms as whole words", () => {
+    expect(roleOf("Maintenance Technician")).toBe("Other");
+    expect(roleOf("AI Researcher")).toBe("Data & AI");
+  });
+
+  it("files a location under one city name", () => {
+    expect(cityOf({ location: "CABA, Argentina", title: "Chef" })).toBe("Buenos Aires");
+    expect(cityOf({ location: "Seville, Spain", title: "Chef" })).toBe("Sevilla");
+    expect(cityOf({ location: "Remote - Spain", title: "Chef" })).toBe("Remote");
+    expect(cityOf({ location: "Spain", title: "Chef" })).toBeNull();
   });
 });

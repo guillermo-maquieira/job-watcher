@@ -1,0 +1,102 @@
+// Weekly search for more companies. The model only proposes candidates (kept in a private
+// waiting list); the hourly update reads each candidate's job board and lists the company
+// only when it has openings in that country.
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { findCandidates } from "./company-suggestions.server";
+import type { Country } from "./countries";
+import { countryOf, normalizeJobUrl, normalizeText } from "./job-matching";
+import { fetchCompanyJobs } from "./job-sources.server";
+
+/** Companies added automatically have no person behind them. */
+const NO_OWNER = "00000000-0000-0000-0000-000000000000";
+
+/** ISO-style week key: one search per country per week, however often the route is called. */
+function weekKey(date: Date): string {
+  const day = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  day.setUTCDate(day.getUTCDate() + 4 - (day.getUTCDay() || 7));
+  const yearStart = Date.UTC(day.getUTCFullYear(), 0, 1);
+  const week = Math.ceil(((day.getTime() - yearStart) / 86_400_000 + 1) / 7);
+  return `${day.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
+}
+
+export type DiscoveryResult = { country: Country; status: "skipped" | "ok" | "paused" | "failed"; candidates: number };
+
+export async function discoverCompanies(country: Country): Promise<DiscoveryResult> {
+  // The run row is the lock: a second call in the same week fails the unique key and stops here.
+  const { data: run, error: lockError } = await supabaseAdmin
+    .from("discovery_runs")
+    .insert({ country, week: weekKey(new Date()) })
+    .select("id")
+    .maybeSingle();
+  if (lockError || !run) return { country, status: "skipped", candidates: 0 };
+
+  const { data: companies, error } = await supabaseAdmin.from("companies").select("name").order("name").limit(1000);
+  const result = error ? ({ candidates: [], error: "Couldn't read the company list.", paused: false } as const) : await findCandidates(country, companies.map((company) => company.name));
+
+  if (result.error !== null) {
+    const status = result.paused ? "paused" : "failed";
+    await supabaseAdmin.from("discovery_runs").update({ status, message: result.error }).eq("id", run.id);
+    return { country, status, candidates: 0 };
+  }
+
+  let saved = 0;
+  if (result.candidates.length > 0) {
+    const { data: inserted, error: insertError } = await supabaseAdmin
+      .from("company_candidates")
+      .upsert(
+        result.candidates.map((item) => ({ country, name: item.name.slice(0, 120), careers_url: item.careersUrl })),
+        { onConflict: "careers_url", ignoreDuplicates: true },
+      )
+      .select("id");
+    if (insertError) {
+      console.error("candidate insert failed", insertError);
+      await supabaseAdmin.from("discovery_runs").update({ status: "failed", message: "The candidates couldn't be saved." }).eq("id", run.id);
+      return { country, status: "failed", candidates: 0 };
+    }
+    saved = inserted.length;
+  }
+  await supabaseAdmin.from("discovery_runs").update({ status: "ok", candidates: saved }).eq("id", run.id);
+  return { country, status: "ok", candidates: saved };
+}
+
+/** Reads the job boards of a few waiting candidates and lists the ones with openings in their country. */
+export async function verifyCandidates(limit: number): Promise<number> {
+  const { data: pending, error } = await supabaseAdmin
+    .from("company_candidates")
+    .select("id, country, name, careers_url")
+    .eq("status", "pending")
+    .order("created_at")
+    .order("id")
+    .limit(limit);
+  if (error || pending.length === 0) return 0;
+
+  const { data: companies, error: companiesError } = await supabaseAdmin.from("companies").select("name, careers_url").order("id").limit(1000);
+  if (companiesError) return 0;
+  const knownUrls = new Set(companies.map((company) => normalizeJobUrl(company.careers_url ?? "").toLowerCase()));
+  const knownNames = new Set(companies.map((company) => normalizeText(company.name)));
+
+  let added = 0;
+  await Promise.all(
+    pending.map(async (candidate) => {
+      let status: "added" | "rejected" = "rejected";
+      try {
+        const known = knownUrls.has(normalizeJobUrl(candidate.careers_url).toLowerCase()) || knownNames.has(normalizeText(candidate.name));
+        if (!known) {
+          const fetched = await fetchCompanyJobs(candidate.careers_url, candidate.country);
+          const local = fetched.status === "ok" && fetched.jobs.some((job) => countryOf(job.location) === candidate.country);
+          if (local) {
+            const { error: insertError } = await supabaseAdmin.from("companies").insert({ user_id: NO_OWNER, name: candidate.name, careers_url: candidate.careers_url });
+            if (insertError) throw insertError;
+            knownNames.add(normalizeText(candidate.name));
+            status = "added";
+            added++;
+          }
+        }
+      } catch (cause) {
+        console.error("candidate check failed", candidate.name, cause);
+      }
+      await supabaseAdmin.from("company_candidates").update({ status, checked_at: new Date().toISOString() }).eq("id", candidate.id);
+    }),
+  );
+  return added;
+}

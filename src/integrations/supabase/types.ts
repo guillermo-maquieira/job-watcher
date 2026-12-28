@@ -66,6 +66,68 @@ export type Database = {
         }
         Relationships: []
       }
+      company_candidates: {
+        Row: {
+          careers_url: string
+          checked_at: string | null
+          country: string
+          created_at: string
+          id: string
+          name: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          careers_url: string
+          checked_at?: string | null
+          country: string
+          created_at?: string
+          id?: string
+          name: string
+          status?: string
+        }
+        Update: {
+          careers_url?: string
+          checked_at?: string | null
+          country?: string
+          created_at?: string
+          id?: string
+          name?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      discovery_runs: {
+        Row: {
+          candidates: number
+          country: string
+          id: string
+          message: string | null
+          started_at: string
+          status: string
+          week: string
+        }
+        ComputedFields: never
+        Insert: {
+          candidates?: number
+          country: string
+          id?: string
+          message?: string | null
+          started_at?: string
+          status?: string
+          week: string
+        }
+        Update: {
+          candidates?: number
+          country?: string
+          id?: string
+          message?: string | null
+          started_at?: string
+          status?: string
+          week?: string
+        }
+        Relationships: []
+      }
       job_marks: {
         Row: {
           created_at: string
@@ -101,6 +163,7 @@ export type Database = {
       }
       jobs: {
         Row: {
+          city: string | null
           company_id: string
           company_name: string
           country: string | null
@@ -109,6 +172,7 @@ export type Database = {
           id: string
           location: string
           posted_at: string | null
+          role: string | null
           source: string | null
           status: string
           title: string
@@ -118,6 +182,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          city?: string | null
           company_id: string
           company_name: string
           country?: string | null
@@ -126,6 +191,7 @@ export type Database = {
           id?: string
           location?: string
           posted_at?: string | null
+          role?: string | null
           source?: string | null
           status?: string
           title: string
@@ -134,6 +200,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          city?: string | null
           company_id?: string
           company_name?: string
           country?: string | null
@@ -142,6 +209,7 @@ export type Database = {
           id?: string
           location?: string
           posted_at?: string | null
+          role?: string | null
           source?: string | null
           status?: string
           title?: string
@@ -220,7 +288,17 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      job_facets: {
+        Row: {
+          city: string | null
+          country: string | null
+          fresh: number | null
+          offers: number | null
+          role: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
     }
     Functions: {
       has_role: {
