@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dedupeJobs, matchesWatch, normalizeJobUrl, type RawJob } from "@/lib/job-matching";
+import { dedupeJobs, matchesPlace, matchesWatch, normalizeJobUrl, type RawJob } from "@/lib/job-matching";
 import { detectSource } from "@/lib/job-source-detect";
 import { parseFeed } from "@/lib/job-sources.server";
 
@@ -77,5 +77,19 @@ describe("recognising job sources", () => {
     expect(parseFeed(xml, "https://acme.com/feed")).toEqual([
       { title: "QA & Test Lead", url: "https://acme.com/jobs/9", location: "Madrid", postedAt: "2026-12-21T10:00:00.000Z", remote: false },
     ]);
+  });
+});
+
+describe("matchesPlace", () => {
+  it("matches whole place names, ignoring accents and case", () => {
+    expect(matchesPlace("San Isidro, Provincia de Buenos Aires, Argentina", ["Argentina"])).toBe(true);
+    expect(matchesPlace("Remote - São Paulo", ["Sao Paulo"])).toBe(true);
+    expect(matchesPlace("London, UK", ["UK"])).toBe(true);
+  });
+
+  it("does not match inside longer words", () => {
+    expect(matchesPlace("Perugia, Italy", ["Peru"])).toBe(false);
+    expect(matchesPlace("Dukinfield", ["UK"])).toBe(false);
+    expect(matchesPlace("Dublin, Ireland", ["Argentina", "Buenos Aires"])).toBe(false);
   });
 });

@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import { ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
+import { ExternalLink, Pencil, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { CompanyFinder } from "@/components/company-finder";
 import { PageError, PageHeader, PageNotFound } from "@/components/page-states";
 import { SourceStatus } from "@/components/source-status";
 import {
@@ -64,6 +65,7 @@ function CompaniesPage() {
   const [editing, setEditing] = useState<Company | "new" | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY);
   const [deleting, setDeleting] = useState<Company | null>(null);
+  const [finding, setFinding] = useState(false);
 
   function open(company: Company | "new") {
     setForm(
@@ -127,8 +129,8 @@ function CompaniesPage() {
         title="Companies"
         description="The companies you follow, and the public page where each one lists its openings."
         action={
-          <Button onClick={() => open("new")}>
-            <Plus /> Add company
+          <Button onClick={() => setFinding(true)}>
+            <Search /> Find companies
           </Button>
         }
       />
@@ -137,10 +139,10 @@ function CompaniesPage() {
         <div className="rounded-lg border border-dashed border-border bg-card p-10 text-center">
           <h2 className="font-display text-2xl text-foreground">No companies yet</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-            Add a company with the link to its job board, for example a Greenhouse, Lever, Ashby or Workday page, an RSS feed, or its careers page.
+            Pick a country and Job Watcher suggests companies hiring there, each one checked against its public job board. Add the ones you like in one go.
           </p>
-          <Button className="mt-4" onClick={() => open("new")}>
-            <Plus /> Add company
+          <Button className="mt-4" onClick={() => setFinding(true)}>
+            <Search /> Find companies
           </Button>
         </div>
       ) : (
@@ -186,6 +188,16 @@ function CompaniesPage() {
           ))}
         </ul>
       )}
+
+      <CompanyFinder
+        open={finding}
+        onOpenChange={setFinding}
+        companies={companies}
+        onAddByLink={() => {
+          setFinding(false);
+          open("new");
+        }}
+      />
 
       <Dialog open={editing !== null} onOpenChange={(isOpen) => !isOpen && setEditing(null)}>
         <DialogContent>

@@ -100,3 +100,17 @@ export function dedupeJobs(
   }
   return fresh;
 }
+
+/**
+ * Whole-word place match, used when checking which listings are in a country:
+ * "UK" matches "London, UK" but not "Dukinfield", "Peru" does not match "Perugia".
+ */
+export function matchesPlace(location: string, places: string[]): boolean {
+  const text = normalizeText(location);
+  return places.some((raw) => {
+    const term = normalizeText(raw);
+    if (term.length < 2) return false;
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(^|[^a-z0-9])${escaped}($|[^a-z0-9])`).test(text);
+  });
+}
