@@ -42,9 +42,9 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
   },
   head: () => ({
     meta: [
-      { title: "Dashboard — Job Watch" },
+      { title: "Dashboard — Job Watcher" },
       { name: "description", content: "New job offers found for your watches, with filters by company, location, status and date." },
-      { property: "og:title", content: "Dashboard — Job Watch" },
+      { property: "og:title", content: "Dashboard — Job Watcher" },
       { property: "og:description", content: "New job offers found for your watches, with filters by company, location, status and date." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

@@ -83,10 +83,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Job Watch" },
+      { title: "Job Watcher" },
       { name: "description", content: "Track new job offers from the companies you care about, filtered by location and role." },
-      { name: "author", content: "Job Watch" },
-      { property: "og:title", content: "Job Watch" },
+      { name: "author", content: "Job Watcher" },
+      { property: "og:title", content: "Job Watcher" },
       { property: "og:description", content: "Track new job offers from the companies you care about, filtered by location and role." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

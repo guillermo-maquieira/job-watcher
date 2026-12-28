@@ -28,9 +28,9 @@ import { companiesQuery, type Company } from "@/lib/queries";
 export const Route = createFileRoute("/_authenticated/companies")({
   head: () => ({
     meta: [
-      { title: "Companies — Job Watch" },
+      { title: "Companies — Job Watcher" },
       { name: "description", content: "The companies you follow and where their job offers are published." },
-      { property: "og:title", content: "Companies — Job Watch" },
+      { property: "og:title", content: "Companies — Job Watcher" },
       { property: "og:description", content: "The companies you follow and where their job offers are published." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -192,7 +192,7 @@ function CompaniesPage() {
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             <DialogHeader>
               <DialogTitle>{editing === "new" ? "Add company" : "Edit company"}</DialogTitle>
-              <DialogDescription>Job Watch reads the careers link. LinkedIn is kept as a shortcut and is never fetched.</DialogDescription>
+              <DialogDescription>Job Watcher reads the careers link. LinkedIn is kept as a shortcut and is never fetched.</DialogDescription>
             </DialogHeader>
             <div className="space-y-2">
               <Label htmlFor="company-name">Name</Label>

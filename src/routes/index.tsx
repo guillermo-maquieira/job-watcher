@@ -8,9 +8,9 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Job Watch — new offers from the companies you care about" },
+      { title: "Job Watcher — new offers from the companies you care about" },
       { name: "description", content: "Pick a location and a role, list the companies you follow, and see every new job offer they publish." },
-      { property: "og:title", content: "Job Watch — new offers from the companies you care about" },
+      { property: "og:title", content: "Job Watcher — new offers from the companies you care about" },
       { property: "og:description", content: "Pick a location and a role, list the companies you follow, and see every new job offer they publish." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -34,7 +34,7 @@ function Index() {
   return (
     <div className="min-h-screen bg-background">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-6">
-        <span className="font-display text-2xl text-foreground">Job Watch</span>
+        <span className="font-display text-2xl text-foreground">Job Watcher</span>
         <Button asChild variant="outline" size="sm">
           {signedIn ? <Link to="/dashboard">Open dashboard</Link> : <Link to="/auth">Sign in</Link>}
         </Button>
@@ -46,7 +46,7 @@ function Index() {
           Know the moment a company you like starts <span className="bg-highlight px-2 text-highlight-foreground">hiring</span> near you.
         </h1>
         <p className="mt-6 max-w-xl text-lg text-muted-foreground">
-          Job Watch reads the public job boards of the companies you follow and shows you only the offers that match your location and role.
+          Job Watcher reads the public job boards of the companies you follow and shows you only the offers that match your location and role.
         </p>
         <div className="mt-8">
           <Button asChild size="lg">

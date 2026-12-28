@@ -10,11 +10,11 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
-      { title: "Set a new password — Job Watch" },
-      { name: "description", content: "Choose a new password for your Job Watch account." },
+      { title: "Set a new password — Job Watcher" },
+      { name: "description", content: "Choose a new password for your Job Watcher account." },
       { name: "robots", content: "noindex" },
-      { property: "og:title", content: "Set a new password — Job Watch" },
-      { property: "og:description", content: "Choose a new password for your Job Watch account." },
+      { property: "og:title", content: "Set a new password — Job Watcher" },
+      { property: "og:description", content: "Choose a new password for your Job Watcher account." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -54,7 +54,7 @@ function ResetPasswordPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
       <div className="w-full max-w-sm">
         <Link to="/" className="font-display text-3xl text-foreground">
-          Job Watch
+          Job Watcher
         </Link>
         <div className="mt-8 rounded-lg border border-border bg-card p-6">
           {ready === false ? (

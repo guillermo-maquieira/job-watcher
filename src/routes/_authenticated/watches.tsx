@@ -28,9 +28,9 @@ import { companiesQuery, watchesQuery, type Watch } from "@/lib/queries";
 export const Route = createFileRoute("/_authenticated/watches")({
   head: () => ({
     meta: [
-      { title: "Watches — Job Watch" },
+      { title: "Watches — Job Watcher" },
       { name: "description", content: "Saved searches: the location, roles and companies you want checked." },
-      { property: "og:title", content: "Watches — Job Watch" },
+      { property: "og:title", content: "Watches — Job Watcher" },
       { property: "og:description", content: "Saved searches: the location, roles and companies you want checked." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

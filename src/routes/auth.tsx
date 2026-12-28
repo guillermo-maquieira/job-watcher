@@ -12,10 +12,10 @@ import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Sign in — Job Watch" },
-      { name: "description", content: "Sign in to Job Watch to track new job offers from your companies." },
-      { property: "og:title", content: "Sign in — Job Watch" },
-      { property: "og:description", content: "Sign in to Job Watch to track new job offers from your companies." },
+      { title: "Sign in — Job Watcher" },
+      { name: "description", content: "Sign in to Job Watcher to track new job offers from your companies." },
+      { property: "og:title", content: "Sign in — Job Watcher" },
+      { property: "og:description", content: "Sign in to Job Watcher to track new job offers from your companies." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -85,7 +85,7 @@ function AuthPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
       <div className="w-full max-w-sm">
         <Link to="/" className="font-display text-3xl text-foreground">
-          Job Watch
+          Job Watcher
         </Link>
 
         <div className="mt-8 rounded-lg border border-border bg-card p-6">

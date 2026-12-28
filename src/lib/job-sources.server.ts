@@ -9,7 +9,7 @@ export type SourceResult = {
   jobs: RawJob[];
 };
 
-const USER_AGENT = "JobWatch/1.0 (personal job tracker)";
+const USER_AGENT = "JobWatcher/1.0 (personal job tracker)";
 const TIMEOUT_MS = 12_000;
 const MAX_BYTES = 8_000_000;
 const MAX_JOBS = 2000;
