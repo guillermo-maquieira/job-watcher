@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Job Watch architecture
+
+- Job sources are fetched only on the server (`src/lib/job-sources.server.ts`), from public ATS APIs, RSS/JSON feeds or careers pages. LinkedIn URLs are never fetched: scraping it is blocked and against the user's instruction.
+- Matching and dedupe rules are pure functions in `src/lib/job-matching.ts` with tests in `src/test/`; change the rule and its test together.
+- Signed-in pages live under `src/routes/_authenticated/` (client-rendered) and read/write through the browser Cloud client under RLS; only the job check runs as a server function with `requireSupabaseAuth`.
