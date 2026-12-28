@@ -8,6 +8,13 @@
       "when": 1798489331246,
       "tag": "0000_create_job_watch_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798490505799,
+      "tag": "0001_create_user_roles",
+      "breakpoints": true
     }
   ]
 }
