@@ -9,6 +9,9 @@ import { fetchCompanyJobs } from "./job-sources.server";
 
 /** Companies added automatically have no person behind them. */
 const NO_OWNER = "00000000-0000-0000-0000-000000000000";
+const STALE_RUN_MS = 15 * 60_000;
+/** Model calls allowed per country per week, counting retries of cut-off runs. */
+const MAX_ATTEMPTS = 3;
 
 /** ISO-style week key: one search per country per week, however often the route is called. */
 function weekKey(date: Date): string {
@@ -22,13 +25,33 @@ function weekKey(date: Date): string {
 export type DiscoveryResult = { country: Country; status: "skipped" | "ok" | "paused" | "failed"; candidates: number };
 
 export async function discoverCompanies(country: Country): Promise<DiscoveryResult> {
-  // The run row is the lock: a second call in the same week fails the unique key and stops here.
-  const { data: run, error: lockError } = await supabaseAdmin
-    .from("discovery_runs")
-    .insert({ country, week: weekKey(new Date()) })
-    .select("id")
-    .maybeSingle();
-  if (lockError || !run) return { country, status: "skipped", candidates: 0 };
+  // The run row is the lock: a second call in the same week fails the unique key. A run cut off
+  // mid-way stays "running"; after STALE_RUN_MS it may be taken over, at most MAX_ATTEMPTS times.
+  const week = weekKey(new Date());
+  let { data: run } = await supabaseAdmin.from("discovery_runs").insert({ country, week }).select("id").maybeSingle();
+  if (!run) {
+    const { data: stale } = await supabaseAdmin
+      .from("discovery_runs")
+      .select("id, candidates")
+      .eq("country", country)
+      .eq("week", week)
+      .eq("status", "running")
+      .lt("started_at", new Date(Date.now() - STALE_RUN_MS).toISOString())
+      .lt("candidates", MAX_ATTEMPTS - 1)
+      .maybeSingle();
+    if (!stale) return { country, status: "skipped", candidates: 0 };
+    // While running, `candidates` counts takeovers; the status guard lets only one caller win.
+    const { data: taken } = await supabaseAdmin
+      .from("discovery_runs")
+      .update({ started_at: new Date().toISOString(), candidates: stale.candidates + 1 })
+      .eq("id", stale.id)
+      .eq("status", "running")
+      .eq("candidates", stale.candidates)
+      .select("id")
+      .maybeSingle();
+    if (!taken) return { country, status: "skipped", candidates: 0 };
+    run = taken;
+  }
 
   const { data: companies, error } = await supabaseAdmin.from("companies").select("name").order("name").limit(1000);
   const result = error ? ({ candidates: [], error: "Couldn't read the company list.", paused: false } as const) : await findCandidates(country, companies.map((company) => company.name));

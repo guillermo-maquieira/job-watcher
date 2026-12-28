@@ -8,7 +8,8 @@ import { detectSource } from "./job-source-detect";
 
 export type Candidate = { name: string; careersUrl: string };
 
-const MAX_CANDIDATES = 36;
+// Kept small: the search must finish within the short time a scheduled call may run.
+const MAX_CANDIDATES = 20;
 
 const candidateSchema = z.object({
   companies: z.array(z.object({ name: z.string().min(1).max(120), careers_url: z.string().max(500) })).max(60),
