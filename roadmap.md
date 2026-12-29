@@ -7,3 +7,4 @@
 - [x] Find more companies automatically once a week
 - [x] Cover all of Latin America and Spain, by region, country and city
 - [x] New offers always on top, without a New filter
+- [x] Show 🌎 LATAM and 🇪🇸 Spain together on the homepage

@@ -8,7 +8,7 @@ import { PageError, PageHeader, PageNotFound } from "@/components/page-states";
 import { SourceStatus } from "@/components/source-status";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { cityIsIn, COUNTRY_FLAGS, flagOf, isCountry, LATAM } from "@/lib/countries";
+import { cityIsIn, flagOf, isCountry, LATAM } from "@/lib/countries";
 import { OTHER_ROLE, REMOTE_CITY, roleEmoji, ROLES } from "@/lib/job-matching";
 import { companiesQuery, placeCountsQuery, jobsQuery, SINCE_DAYS, type Job, type JobFilters } from "@/lib/queries";
 
@@ -137,7 +137,7 @@ function OffersPage() {
         </div>
 
         <div className="flex flex-wrap items-end gap-3">
-          <FilterSelect label="🌍 Country" name="Country" value={filters.country} onChange={(value) => setFilter("country", value)} options={countryPicks.map((pick) => ({ value: pick.value, label: pick.value === LATAM ? `${COUNTRY_FLAGS[LATAM]} ${LATAM}` : (flagOf(pick.value) ?? pick.value), name: pick.value }))} allLabel="🌍 All" />
+          <FilterSelect label="🌍 Country" name="Country" value={filters.country} onChange={(value) => setFilter("country", value)} options={countryPicks.map((pick) => ({ value: pick.value, label: `${flagOf(pick.value) ?? ""} ${pick.value}`, name: pick.value }))} allLabel="🌍 All" />
           <FilterSelect label="📍 City" name="City" value={filters.city} onChange={(value) => setFilter("city", value)} options={cityOptions} allLabel="All cities" />
           <FilterSelect label="🧑‍💻 Role" name="Role" value={filters.role} onChange={(value) => setFilter("role", value)} options={roleOptions} allLabel="All roles" />
           <FilterSelect label="🏢 Company" name="Company" value={filters.company} onChange={(value) => setFilter("company", value)} options={companies.map((company) => ({ value: company.id, label: company.name }))} allLabel="All companies" />
