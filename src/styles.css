@@ -164,6 +164,11 @@
     border-color: var(--color-border);
   }
 
+  /* Text sits a little above the browser default so offers and filters read easily. */
+  html {
+    font-size: 106.25%;
+  }
+
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);

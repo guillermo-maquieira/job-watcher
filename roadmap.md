@@ -11,3 +11,4 @@
 - [x] Make company choices follow the selected country and city
 - [x] Add a contract-type filter from job-board data
 - [x] Verify the new filters keep offers ordered newest to oldest
+- [x] Roll back full width; keep centered containers with slightly larger text

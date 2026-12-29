@@ -26,16 +26,16 @@ const STEPS = [
 function Index() {
   return (
     <div className="min-h-screen bg-background">
-      <header className="flex w-full items-center justify-between px-6 py-6">
+      <header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-6">
         <span className="font-display text-2xl text-foreground">Job Watcher</span>
         <Button asChild variant="outline" size="sm">
           <Link to="/dashboard">💼 Offers</Link>
         </Button>
       </header>
 
-      <main className="w-full px-6 pb-24 pt-12 sm:pt-20">
+      <main className="mx-auto max-w-5xl px-6 pb-24 pt-12 sm:pt-20">
         <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground"><span className="whitespace-nowrap"><span role="img" aria-label="Latin America">🌎</span> LATAM</span> · <span className="whitespace-nowrap"><span role="img" aria-label="Spain">🇪🇸</span> Spain</span> · open to everyone</p>
-        <h1 className="mt-4 font-display text-5xl leading-[1.05] text-foreground sm:text-7xl">
+        <h1 className="mt-4 max-w-3xl font-display text-5xl leading-[1.05] text-foreground sm:text-7xl">
           See who is <span className="bg-highlight px-2 text-highlight-foreground">hiring</span> in <span className="whitespace-nowrap"><span role="img" aria-label="Latin America">🌎</span> LATAM</span> and <span className="whitespace-nowrap"><span role="img" aria-label="Spain">🇪🇸</span> Spain</span> right now.
         </h1>
         <p className="mt-6 max-w-xl text-lg text-muted-foreground">
