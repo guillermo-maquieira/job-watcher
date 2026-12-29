@@ -43,6 +43,13 @@
       "when": 1798494104772,
       "tag": "0005_company_discovery",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798556465749,
+      "tag": "0006_multi_country_offers",
+      "breakpoints": true
     }
   ]
 }

@@ -163,9 +163,11 @@ export type Database = {
       }
       jobs: {
         Row: {
+          cities: string[]
           city: string | null
           company_id: string
           company_name: string
+          countries: string[]
           country: string | null
           created_at: string
           first_seen_at: string
@@ -182,9 +184,11 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          cities?: string[]
           city?: string | null
           company_id: string
           company_name: string
+          countries?: string[]
           country?: string | null
           created_at?: string
           first_seen_at?: string
@@ -200,9 +204,11 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          cities?: string[]
           city?: string | null
           company_id?: string
           company_name?: string
+          countries?: string[]
           country?: string | null
           created_at?: string
           first_seen_at?: string
@@ -295,6 +301,16 @@ export type Database = {
           fresh: number | null
           offers: number | null
           role: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      job_place_counts: {
+        Row: {
+          country: string | null
+          kind: string | null
+          offers: number | null
+          value: string | null
         }
         ComputedFields: never
         Relationships: []

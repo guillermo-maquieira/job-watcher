@@ -1,5 +1,5 @@
 // Pure rules for matching listings to a watch or a country and for spotting duplicates.
-import { COUNTRIES, COUNTRY_CITIES, COUNTRY_PLACES, type Country } from "./countries";
+import { COUNTRIES, COUNTRY_ALIASES, COUNTRY_CITIES, COUNTRY_REGIONS, LATAM, LATAM_PLACES, type Country } from "./countries";
 
 export type RawJob = {
   title: string;
@@ -35,8 +35,8 @@ export function parseTerms(value: string): string[] {
 
 export function isRemoteJob(job: Pick<RawJob, "location" | "remote" | "title">): boolean {
   if (job.remote) return true;
-  if (/\b(remote|anywhere|work from home|wfh|distributed)\b/.test(normalizeText(job.location))) return true;
-  return /\bremote\b/.test(normalizeText(job.title));
+  if (/\b(remote|remot[oa]|teletrabajo|anywhere|work from home|wfh|distributed)\b/.test(normalizeText(job.location))) return true;
+  return /\b(remote|remot[oa])\b/.test(normalizeText(job.title));
 }
 
 /**
@@ -116,48 +116,83 @@ export function matchesPlace(location: string, places: string[]): boolean {
   });
 }
 
-/** Which covered country a listing is in, or null when it is in neither. */
-export function countryOf(location: string): Country | null {
-  // The country's own name wins over a city name ("Córdoba, Argentina", "Barcelona, Spain").
-  for (const country of COUNTRIES) if (matchesPlace(location, [country])) return country;
-  for (const country of COUNTRIES) if (matchesPlace(location, COUNTRY_PLACES[country])) return country;
-  return null;
-}
-
 /** City shown in the location pick-list for listings that name no covered city but are remote. */
 export const REMOTE_CITY = "Remote";
 
-/** The covered city a listing is in, "Remote" for a remote one that names none, else null. */
-export function cityOf(job: Pick<RawJob, "location" | "title">): string | null {
-  for (const country of COUNTRIES) {
-    for (const entry of COUNTRY_CITIES[country]) {
-      if (matchesPlace(job.location, entry.names ?? [entry.city])) return entry.city;
-    }
+/** One pattern for many whole-word names, longest first so "Santiago de Compostela" is not read as "Santiago". */
+function namesPattern(names: Iterable<string>): RegExp {
+  const terms = [...names].sort((a, b) => b.length - a.length).map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return new RegExp(`(?<![a-z0-9])(?:${terms.join("|")})(?![a-z0-9])`, "g");
+}
+
+// Names that contain a covered country or city but are in the United States.
+const ELSEWHERE = ["new mexico", "panama city beach", "panama city, fl", "panama city, florida", "lima, oh", "lima, ohio"];
+
+type PlaceEntry = { country: Country; city: string | null; shared: boolean };
+const countryNames = new Map<string, Country>();
+const placeNames = new Map<string, PlaceEntry[]>();
+for (const country of COUNTRIES) {
+  for (const name of [country, ...(COUNTRY_ALIASES[country] ?? [])]) countryNames.set(normalizeText(name), country);
+  const add = (name: string, entry: PlaceEntry) => placeNames.set(normalizeText(name), [...(placeNames.get(normalizeText(name)) ?? []), entry]);
+  for (const name of COUNTRY_REGIONS[country] ?? []) add(name, { country, city: null, shared: false });
+  for (const entry of COUNTRY_CITIES[country]) for (const name of entry.names ?? [entry.city]) add(name, { country, city: entry.city, shared: entry.shared ?? false });
+}
+const ELSEWHERE_PATTERN = namesPattern(ELSEWHERE);
+const COUNTRY_PATTERN = namesPattern(countryNames.keys());
+const PLACE_PATTERN = namesPattern(placeNames.keys());
+const REGION_PATTERN = /\b(latam|latin america|latinoamerica|america latina|south america|sudamerica|central america)\b/;
+
+export type Places = { countries: string[]; cities: string[] };
+
+/**
+ * Every covered country and city a listing is in; both empty when it is in none.
+ * A country named in the listing wins over city names ("Córdoba, Argentina" is not Spain).
+ * A listing open to the whole region without naming a country is filed under "LATAM".
+ */
+export function placesOf(job: Pick<RawJob, "location" | "title">): Places {
+  const countries = new Set<string>();
+  const cities = new Set<string>();
+  let region = false;
+  for (const part of job.location.split(/[;|/•\n]|\s+or\s+/i)) {
+    const text = normalizeText(part).replace(ELSEWHERE_PATTERN, " ");
+    const named = new Set((text.match(COUNTRY_PATTERN) ?? []).flatMap((name) => countryNames.get(name) ?? []));
+    const found = (text.match(PLACE_PATTERN) ?? [])
+      .flatMap((name) => placeNames.get(name) ?? [])
+      .filter((entry) => (named.size > 0 ? named.has(entry.country) : !entry.shared));
+    for (const country of [...named, ...found.map((entry) => entry.country)]) countries.add(country);
+    const partCities = found.flatMap((entry) => entry.city ?? []);
+    for (const city of partCities) cities.add(city);
+    const inRegion = REGION_PATTERN.test(text);
+    region ||= inRegion;
+    if (partCities.length === 0 && (named.size > 0 || found.length > 0 || inRegion) && isRemoteJob({ location: part, title: "", remote: false })) cities.add(REMOTE_CITY);
   }
-  return isRemoteJob({ ...job, remote: false }) ? REMOTE_CITY : null;
+  if (region && !LATAM_PLACES.some((place) => countries.has(place))) countries.add(LATAM);
+  if (countries.size === 0) return { countries: [], cities: [] };
+  if (cities.size === 0 && isRemoteJob({ ...job, remote: false })) cities.add(REMOTE_CITY);
+  return { countries: [...countries], cities: [...cities] };
 }
 
 /**
  * Role groups for the role pick-list, in matching order: the first group with a term in the
  * title wins, so "Technical Recruiter" is People & HR and "Data Engineer" is Data & AI.
- * Terms are English and Spanish, written without accents.
+ * Terms are English, Spanish and Portuguese, written without accents.
  */
 export const ROLES = [
-  { role: "People & HR", emoji: "🧑‍💼", terms: ["recruit", "talent", "people", "hr", "human resources", "recursos humanos", "rrhh", "seleccion"] },
-  { role: "Data & AI", emoji: "📊", terms: ["data", "datos", "analytics", "machine learning", "ml", "ai", "ia", "scientist", "business intelligence", "bi"] },
+  { role: "People & HR", emoji: "🧑‍💼", terms: ["recruit", "talent", "people", "hr", "human resources", "recursos humanos", "rrhh", "seleccion", "rh", "recrutador"] },
+  { role: "Data & AI", emoji: "📊", terms: ["data", "datos", "dados", "analytics", "machine learning", "ml", "ai", "ia", "scientist", "business intelligence", "bi"] },
   {
     role: "Engineering",
     emoji: "💻",
-    terms: ["engineer", "ingenier", "developer", "desarrollador", "programador", "software", "devops", "sre", "qa", "frontend", "backend", "front end", "back end", "fullstack", "full stack", "architect", "arquitect", "cybersecurity", "ciberseguridad", "tech lead", "android", "ios", "cloud", "infrastructure", "infraestructura", "tester", "sysadmin"],
+    terms: ["engineer", "ingenier", "engenh", "desenvolved", "developer", "desarrollador", "programador", "software", "devops", "sre", "qa", "frontend", "backend", "front end", "back end", "fullstack", "full stack", "architect", "arquitect", "cybersecurity", "ciberseguridad", "tech lead", "android", "ios", "cloud", "infrastructure", "infraestructura", "tester", "sysadmin"],
   },
   { role: "Design", emoji: "🎨", terms: ["design", "diseno", "disenador", "ux", "ui", "creative", "creativo", "illustrat", "art director"] },
   { role: "Marketing", emoji: "📣", terms: ["marketing", "growth", "seo", "sem", "content", "contenido", "brand", "marca", "social media", "community", "comunicacion", "communications", "copywriter"] },
-  { role: "Sales", emoji: "🤝", terms: ["sales", "ventas", "vendedor", "account executive", "account manager", "ejecutivo de cuentas", "business development", "bdr", "sdr", "comercial", "partnerships", "revenue"] },
-  { role: "Customer Support", emoji: "🎧", terms: ["support", "soporte", "customer success", "customer service", "customer experience", "customer care", "atencion al cliente", "help desk"] },
-  { role: "Finance", emoji: "💰", terms: ["finance", "finanzas", "financial", "financiero", "accountant", "accounting", "contable", "contador", "tax", "treasury", "tesoreria", "payroll", "controller", "audit", "billing", "facturacion"] },
+  { role: "Sales", emoji: "🤝", terms: ["sales", "ventas", "vendedor", "account executive", "account manager", "ejecutivo de cuentas", "business development", "bdr", "sdr", "comercial", "vendas", "partnerships", "revenue"] },
+  { role: "Customer Support", emoji: "🎧", terms: ["support", "soporte", "customer success", "customer service", "customer experience", "customer care", "atencion al cliente", "atendimento", "suporte", "help desk"] },
+  { role: "Finance", emoji: "💰", terms: ["finance", "finanzas", "financas", "financeiro", "contabil", "financial", "financiero", "accountant", "accounting", "contable", "contador", "tax", "treasury", "tesoreria", "payroll", "controller", "audit", "billing", "facturacion"] },
   { role: "Legal", emoji: "⚖️", terms: ["legal", "counsel", "lawyer", "abogad", "compliance", "paralegal", "privacy"] },
-  { role: "Product", emoji: "🧭", terms: ["product", "producto", "program manager", "project manager", "scrum", "agile"] },
-  { role: "Operations", emoji: "⚙️", terms: ["operations", "operaciones", "ops", "logistic", "supply chain", "administra", "office", "assistant", "asistente", "procurement", "compras", "strategy", "estrategia"] },
+  { role: "Product", emoji: "🧭", terms: ["product", "producto", "produto", "program manager", "project manager", "scrum", "agile"] },
+  { role: "Operations", emoji: "⚙️", terms: ["operations", "operaciones", "operacoes", "ops", "logistic", "supply chain", "administra", "office", "assistant", "asistente", "procurement", "compras", "strategy", "estrategia"] },
 ] as const;
 
 export const OTHER_ROLE = { role: "Other", emoji: "🗂️" } as const;

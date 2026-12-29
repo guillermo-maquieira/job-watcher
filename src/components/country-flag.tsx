@@ -1,11 +1,12 @@
-import { COUNTRY_FLAGS, isCountry } from "@/lib/countries";
+import { flagOf } from "@/lib/countries";
 
 /** A country shown as its flag; the name is kept for screen readers and as a tooltip. */
 export function CountryFlag({ country, className }: { country: string | null; className?: string }) {
-  if (!country || !isCountry(country)) return null;
+  const flag = country ? flagOf(country) : null;
+  if (!country || !flag) return null;
   return (
     <span role="img" aria-label={country} title={country} className={className}>
-      {COUNTRY_FLAGS[country]}
+      {flag}
     </span>
   );
 }

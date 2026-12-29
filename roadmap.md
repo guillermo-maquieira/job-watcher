@@ -5,3 +5,5 @@
 - [x] Emojis for countries and other labels
 - [x] Filters only from pick-lists (role, city), no typed search
 - [x] Find more companies automatically once a week
+- [x] Cover all of Latin America and Spain, by region, country and city
+- [x] New offers always on top, without a New filter

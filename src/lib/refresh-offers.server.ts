@@ -1,28 +1,30 @@
 // The automatic update: reads the job boards of the companies checked longest ago and saves
-// their offers located in Argentina or Spain. Called only by the scheduled route.
+// their offers located in Latin America or Spain. Called only by the scheduled route.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { verifyCandidates } from "./company-discovery.server";
 import { COUNTRIES } from "./countries";
-import { cityOf, countryOf, dedupeJobs, roleOf, type RawJob } from "./job-matching";
+import { dedupeJobs, placesOf, roleOf, type RawJob } from "./job-matching";
 import { detectSource } from "./job-source-detect";
-import { fetchCompanyJobs } from "./job-sources.server";
+import { fetchCompanyJobs, type SourceResult } from "./job-sources.server";
 
 export type RefreshSummary = { checkedAt: string; checked: number; ok: number; added: number; companiesAdded: number };
 
 const CANDIDATES_PER_RUN = 4;
 
-const MAX_MATCHES_PER_COMPANY = 300;
+/** New offers saved per company and check; the rest are picked up by the next check. */
+const MAX_NEW_PER_COMPANY = 600;
+const WORKDAY_CONCURRENCY = 5;
 const CONCURRENCY = 3;
 
 type CompanyRow = { id: string; user_id: string; name: string; careers_url: string | null };
-type SavedJob = { id: string; url: string; title: string; location: string; role: string | null; city: string | null };
+type SavedJob = { id: string; url: string; title: string; location: string; role: string | null; countries: string[]; cities: string[] };
 
 async function readSavedJobs(companyId: string): Promise<SavedJob[]> {
   const saved: SavedJob[] = [];
   for (let page = 0; page < 10; page++) {
     const { data, error } = await supabaseAdmin
       .from("jobs")
-      .select("id, url, title, location, role, city")
+      .select("id, url, title, location, role, countries, cities")
       .eq("company_id", companyId)
       .order("id")
       .range(page * 1000, page * 1000 + 999);
@@ -33,15 +35,20 @@ async function readSavedJobs(companyId: string): Promise<SavedJob[]> {
   return saved;
 }
 
-/** Keeps the role and city of saved offers in step with the current rules. */
+/** The columns the filters use. `country` and `city` are the older single-value twins. */
+function filterColumns(job: { title: string; location: string }) {
+  const { countries, cities } = placesOf(job);
+  return { role: roleOf(job.title), countries, cities, country: countries[0] ?? null, city: cities[0] ?? null };
+}
+
+/** Keeps the role, countries and cities of saved offers in step with the current rules. */
 async function regroupSavedJobs(saved: SavedJob[]): Promise<void> {
-  const groups = new Map<string, { role: string; city: string | null; ids: string[] }>();
+  const groups = new Map<string, { columns: ReturnType<typeof filterColumns>; ids: string[] }>();
   for (const job of saved) {
-    const role = roleOf(job.title);
-    const city = cityOf(job);
-    if (job.role === role && job.city === city) continue;
-    const key = `${role}|${city ?? ""}`;
-    const group = groups.get(key) ?? { role, city, ids: [] };
+    const columns = filterColumns(job);
+    const key = JSON.stringify([columns.role, columns.countries, columns.cities]);
+    if (key === JSON.stringify([job.role, job.countries, job.cities])) continue;
+    const group = groups.get(key) ?? { columns, ids: [] };
     group.ids.push(job.id);
     groups.set(key, group);
   }
@@ -49,36 +56,48 @@ async function regroupSavedJobs(saved: SavedJob[]): Promise<void> {
     for (let start = 0; start < group.ids.length; start += 100) {
       const { error } = await supabaseAdmin
         .from("jobs")
-        .update({ role: group.role, city: group.city })
+        .update(group.columns)
         .in("id", group.ids.slice(start, start + 100));
       if (error) console.error("job regroup failed", error);
     }
   }
 }
 
-async function checkCompany(company: CompanyRow, checkedAt: string): Promise<{ ok: boolean; added: number }> {
-  // Workday searches on its side, so it is asked once per country; other sources return everything.
-  const searches: readonly string[] = detectSource(company.careers_url ?? "")?.kind === "workday" ? COUNTRIES : [""];
-  let fetched = await fetchCompanyJobs(company.careers_url, searches[0] ?? "");
-  const found: RawJob[] = [...fetched.jobs];
-  for (const text of searches.slice(1)) {
-    const more = await fetchCompanyJobs(company.careers_url, text);
-    if (more.status === "ok") {
-      found.push(...more.jobs);
-      if (fetched.status !== "ok") fetched = more;
-    }
+/** Workday searches on its side, so it is asked once per country; other sources return everything. */
+async function readListings(careersUrl: string | null): Promise<{ fetched: SourceResult; found: RawJob[] }> {
+  if (detectSource(careersUrl ?? "")?.kind !== "workday") {
+    const fetched = await fetchCompanyJobs(careersUrl, "");
+    return { fetched, found: fetched.jobs };
   }
+  const [first, ...rest] = COUNTRIES;
+  const fetched = await fetchCompanyJobs(careersUrl, first);
+  const found = [...fetched.jobs];
+  // A board that can't be read once is not asked twenty more times.
+  if (fetched.status !== "ok") return { fetched, found };
+  let next = 0;
+  const worker = async () => {
+    for (let country = rest[next++]; country; country = rest[next++]) {
+      const more = await fetchCompanyJobs(careersUrl, country);
+      if (more.status === "ok") found.push(...more.jobs);
+    }
+  };
+  await Promise.all(Array.from({ length: WORKDAY_CONCURRENCY }, worker));
+  return { fetched, found };
+}
+
+async function checkCompany(company: CompanyRow, checkedAt: string): Promise<{ ok: boolean; added: number }> {
+  const { fetched, found } = await readListings(company.careers_url);
 
   let status = fetched.status;
   let message = fetched.message;
   let added = 0;
-  const matches = found.filter((item) => countryOf(item.location) !== null).slice(0, MAX_MATCHES_PER_COMPANY);
+  const matches = dedupeJobs(company.name, found, []).filter((item) => placesOf(item).countries.length > 0);
 
   const saved = await readSavedJobs(company.id);
   await regroupSavedJobs(saved);
 
   if (status === "ok" && matches.length > 0) {
-    const fresh = dedupeJobs(company.name, matches, saved);
+    const fresh = dedupeJobs(company.name, matches, saved).slice(0, MAX_NEW_PER_COMPANY);
     for (let start = 0; start < fresh.length; start += 200) {
       const { data: inserted, error } = await supabaseAdmin
         .from("jobs")
@@ -89,9 +108,7 @@ async function checkCompany(company: CompanyRow, checkedAt: string): Promise<{ o
             company_name: company.name,
             title: item.title,
             location: item.location,
-            country: countryOf(item.location),
-            city: cityOf(item),
-            role: roleOf(item.title),
+            ...filterColumns(item),
             url: item.url,
             posted_at: item.postedAt,
             source: fetched.source,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { cityOf, countryOf, dedupeJobs, roleOf, matchesPlace, matchesWatch, normalizeJobUrl, type RawJob } from "@/lib/job-matching";
-import { COUNTRIES, isCountry } from "@/lib/countries";
+import { dedupeJobs, placesOf, roleOf, matchesPlace, matchesWatch, normalizeJobUrl, type RawJob } from "@/lib/job-matching";
+import { COUNTRIES, isCountry, LATAM_COUNTRIES } from "@/lib/countries";
 import { detectSource } from "@/lib/job-source-detect";
 import { parseFeed } from "@/lib/job-sources.server";
 
@@ -95,21 +95,45 @@ describe("matchesPlace", () => {
   });
 });
 
+const places = (location: string, title = "Chef") => placesOf({ location, title });
+
 describe("countries covered", () => {
-  it("only offers Argentina and Spain", () => {
-    expect([...COUNTRIES]).toEqual(["Argentina", "Spain"]);
-    expect(isCountry("Spain")).toBe(true);
+  it("covers Latin America and Spain only", () => {
+    expect([...COUNTRIES]).toEqual([...LATAM_COUNTRIES, "Spain"]);
+    for (const country of ["Argentina", "Brazil", "Mexico", "Colombia", "Chile", "Peru", "Uruguay", "Spain"]) expect(isCountry(country)).toBe(true);
     expect(isCountry("Germany")).toBe(false);
   });
 
-  it("files a listing under Argentina or Spain, and drops the rest", () => {
-    expect(countryOf("San Isidro, Provincia de Buenos Aires, Argentina")).toBe("Argentina");
-    expect(countryOf("Remote - Buenos Aires")).toBe("Argentina");
-    expect(countryOf("Madrid, Comunidad de Madrid")).toBe("Spain");
-    expect(countryOf("Barcelona, España")).toBe("Spain");
-    expect(countryOf("Córdoba, Argentina")).toBe("Argentina");
-    expect(countryOf("Dublin, Ireland")).toBeNull();
-    expect(countryOf("West Memphis, AR, United States")).toBeNull();
+  it("files a listing under its country, and drops the rest", () => {
+    expect(places("San Isidro, Provincia de Buenos Aires, Argentina").countries).toEqual(["Argentina"]);
+    expect(places("Barcelona, España").countries).toEqual(["Spain"]);
+    expect(places("São Paulo, Brasil")).toEqual({ countries: ["Brazil"], cities: ["São Paulo"] });
+    expect(places("CDMX")).toEqual({ countries: ["Mexico"], cities: ["Ciudad de México"] });
+    expect(places("Dublin, Ireland").countries).toEqual([]);
+    expect(places("West Memphis, AR, United States").countries).toEqual([]);
+    expect(places("Santa Fe, New Mexico").countries).toEqual([]);
+    expect(places("San Jose, CA").countries).toEqual([]);
+    expect(places("Panama City, FL").countries).toEqual([]);
+  });
+
+  it("uses the named country for a city name that several countries share", () => {
+    expect(places("Córdoba, Argentina").countries).toEqual(["Argentina"]);
+    expect(places("Córdoba, Spain").countries).toEqual(["Spain"]);
+    expect(places("San José, Costa Rica")).toEqual({ countries: ["Costa Rica"], cities: ["San José"] });
+    expect(places("San Salvador, El Salvador")).toEqual({ countries: ["El Salvador"], cities: ["San Salvador"] });
+    expect(places("Santiago de Compostela")).toEqual({ countries: ["Spain"], cities: ["Santiago de Compostela"] });
+  });
+
+  it("files a listing open in several countries under each of them", () => {
+    expect(places("Bogotá, Colombia; Mexico City, Mexico / Remote - Argentina")).toEqual({
+      countries: ["Colombia", "Mexico", "Argentina"],
+      cities: ["Bogotá", "Ciudad de México", "Remote"],
+    });
+  });
+
+  it("files a listing open to the whole region under LATAM", () => {
+    expect(places("Remote - LATAM")).toEqual({ countries: ["LATAM"], cities: ["Remote"] });
+    expect(places("Latin America, Brazil").countries).toEqual(["Brazil"]);
   });
 });
 
@@ -124,6 +148,9 @@ describe("pick-list groups", () => {
     expect(roleOf("Account Executive, Iberia")).toBe("Sales");
     expect(roleOf("Product Manager")).toBe("Product");
     expect(roleOf("Customer Success Manager")).toBe("Customer Support");
+    expect(roleOf("Pessoa Desenvolvedora Backend")).toBe("Engineering");
+    expect(roleOf("Analista de Dados")).toBe("Data & AI");
+    expect(roleOf("Vendedor Externo")).toBe("Sales");
     expect(roleOf("Chef")).toBe("Other");
   });
 
@@ -133,9 +160,9 @@ describe("pick-list groups", () => {
   });
 
   it("files a location under one city name", () => {
-    expect(cityOf({ location: "CABA, Argentina", title: "Chef" })).toBe("Buenos Aires");
-    expect(cityOf({ location: "Seville, Spain", title: "Chef" })).toBe("Sevilla");
-    expect(cityOf({ location: "Remote - Spain", title: "Chef" })).toBe("Remote");
-    expect(cityOf({ location: "Spain", title: "Chef" })).toBeNull();
+    expect(places("CABA, Argentina").cities).toEqual(["Buenos Aires"]);
+    expect(places("Seville, Spain").cities).toEqual(["Sevilla"]);
+    expect(places("Remote - Spain").cities).toEqual(["Remote"]);
+    expect(places("Spain").cities).toEqual([]);
   });
 });

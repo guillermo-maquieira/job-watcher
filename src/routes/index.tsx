@@ -6,10 +6,10 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Job Watcher — new job offers in Argentina and Spain" },
-      { name: "description", content: "Browse new job offers from companies hiring in Argentina and Spain, read straight from their public job boards. No account needed." },
-      { property: "og:title", content: "Job Watcher — new job offers in Argentina and Spain" },
-      { property: "og:description", content: "Browse new job offers from companies hiring in Argentina and Spain, read straight from their public job boards. No account needed." },
+      { title: "Job Watcher — new job offers in Latin America and Spain" },
+      { name: "description", content: "Browse new job offers from companies hiring in Latin America and Spain, read straight from their public job boards. No account needed." },
+      { property: "og:title", content: "Job Watcher — new job offers in Latin America and Spain" },
+      { property: "og:description", content: "Browse new job offers from companies hiring in Latin America and Spain, read straight from their public job boards. No account needed." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -18,7 +18,7 @@ export const Route = createFileRoute("/")({
 });
 
 const STEPS = [
-  { emoji: "🇦🇷 🇪🇸", title: "Two countries", text: "Every offer listed is located in Argentina or Spain." },
+  { emoji: "🌎 🇪🇸", title: "LATAM and Spain", text: "Every offer listed is in Latin America or Spain. Look at the whole region, or at one country or city." },
   { emoji: "🏢", title: "Real companies", text: "Each company is on the list because its public job board was read and had openings there." },
   { emoji: "🔄", title: "Always fresh", text: "Job boards are re-read automatically every hour. No account, no sign-in: everything is open to everyone." },
 ];
@@ -34,12 +34,12 @@ function Index() {
       </header>
 
       <main className="mx-auto max-w-5xl px-6 pb-24 pt-12 sm:pt-20">
-        <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground"><span role="img" aria-label="Argentina">🇦🇷</span> · <span role="img" aria-label="Spain">🇪🇸</span> · open to everyone</p>
+        <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground"><span aria-hidden="true">🌎</span> LATAM · <span role="img" aria-label="Spain">🇪🇸</span> · open to everyone</p>
         <h1 className="mt-4 max-w-3xl font-display text-5xl leading-[1.05] text-foreground sm:text-7xl">
-          See who is <span className="bg-highlight px-2 text-highlight-foreground">hiring</span> in <span role="img" aria-label="Argentina">🇦🇷</span> and <span role="img" aria-label="Spain">🇪🇸</span> right now.
+          See who is <span className="bg-highlight px-2 text-highlight-foreground">hiring</span> in LATAM and <span role="img" aria-label="Spain">🇪🇸</span> right now.
         </h1>
         <p className="mt-6 max-w-xl text-lg text-muted-foreground">
-          Job Watcher reads the public job boards of real companies and lists the offers located in Argentina or Spain, updated automatically. No account, no sign-in.
+          Job Watcher reads the public job boards of real companies and lists the offers located in Latin America or Spain, updated automatically. No account, no sign-in.
         </p>
         <div className="mt-8">
           <Button asChild size="lg">

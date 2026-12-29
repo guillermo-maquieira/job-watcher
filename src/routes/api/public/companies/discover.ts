@@ -4,9 +4,9 @@ import { z } from "zod";
 import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 import { COUNTRIES } from "@/lib/countries";
 
-const bodySchema = z.object({ country: z.enum(COUNTRIES) });
+const bodySchema = z.object({ country: z.enum(COUNTRIES).optional() });
 
-// Called by the weekly schedule only: the caller is verified before anything is read or written.
+// Called by the daily schedule only, without a country: the next one in turn is searched: the caller is verified before anything is read or written.
 export const Route = createFileRoute("/api/public/companies/discover")({
   server: {
     handlers: {

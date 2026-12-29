@@ -8,20 +8,19 @@ import { PageError, PageHeader, PageNotFound } from "@/components/page-states";
 import { SourceStatus } from "@/components/source-status";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { COUNTRIES, COUNTRY_FLAGS, isCountry } from "@/lib/countries";
+import { cityIsIn, COUNTRY_FLAGS, flagOf, isCountry, LATAM } from "@/lib/countries";
 import { OTHER_ROLE, REMOTE_CITY, roleEmoji, ROLES } from "@/lib/job-matching";
-import { companiesQuery, facetsQuery, jobsQuery, SINCE_DAYS, type Job, type JobFilters } from "@/lib/queries";
+import { companiesQuery, placeCountsQuery, jobsQuery, SINCE_DAYS, type Job, type JobFilters } from "@/lib/queries";
 
 const SINCE_OPTIONS = [
-  { value: "1d", label: "🆕 Last 24 hours" },
   { value: "7d", label: "Last 7 days" },
   { value: "30d", label: "Last 30 days" },
 ];
 const FILTER_KEYS = ["company", "country", "role", "city", "since"] as const;
 const DAY_MS = 86_400_000;
 
-const TITLE = "Job offers in Argentina and Spain — Job Watcher";
-const DESCRIPTION = "New job offers from companies hiring in Argentina and Spain, updated automatically, with filters by country, company, role, city and date.";
+const TITLE = "Job offers in Latin America and Spain — Job Watcher";
+const DESCRIPTION = "New job offers from companies hiring in Latin America and Spain, updated automatically, with filters by country, company, role, city and date.";
 
 export const Route = createFileRoute("/_browse/dashboard")({
   validateSearch: (search: Record<string, unknown>): JobFilters => {
@@ -42,41 +41,46 @@ export const Route = createFileRoute("/_browse/dashboard")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(companiesQuery), context.queryClient.ensureQueryData(facetsQuery)]),
+  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(companiesQuery), context.queryClient.ensureQueryData(placeCountsQuery)]),
   component: OffersPage,
   errorComponent: PageError,
   notFoundComponent: PageNotFound,
 });
 
-type Option = { value: string; label: string };
+/** `name` is read out when the label is only a flag. */
+type Option = { value: string; label: string; name?: string };
 
 function OffersPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const { data: companies } = useSuspenseQuery(companiesQuery);
-  const { data: facets } = useSuspenseQuery(facetsQuery);
-
-  const countryFilter = search.country && isCountry(search.country) ? search.country : undefined;
+  const { data: counts } = useSuspenseQuery(placeCountsQuery);
 
   // Pick-lists are filled from the offers that exist, biggest group first.
-  const roleTotals = new Map<string, number>();
-  const cityTotals = new Map<string, { offers: number; countries: Set<string> }>();
-  for (const facet of facets) {
-    if (facet.role) roleTotals.set(facet.role, (roleTotals.get(facet.role) ?? 0) + facet.offers);
-    if (facet.city && (!countryFilter || facet.country === countryFilter)) {
-      const entry = cityTotals.get(facet.city) ?? { offers: 0, countries: new Set<string>() };
-      entry.offers += facet.offers;
-      entry.countries.add(facet.country);
-      cityTotals.set(facet.city, entry);
-    }
+  const countryCounts = counts.filter((row) => row.kind === "country" && isCountry(row.value));
+  const regionTotal = counts.find((row) => row.kind === "region")?.offers ?? 0;
+  const countryPicks = [
+    ...(regionTotal > 0 ? [{ value: LATAM, offers: regionTotal }] : []),
+    ...countryCounts.filter((row) => row.value === "Spain"),
+    ...countryCounts.filter((row) => row.value !== "Spain"),
+  ];
+  const countryFilter = countryPicks.find((pick) => pick.value === search.country)?.value;
+
+  const cityTotals = new Map<string, { offers: number; countries: string[] }>();
+  for (const row of counts) {
+    if (row.kind !== "city" || !row.country) continue;
+    if (row.value !== REMOTE_CITY && !cityIsIn(row.value, row.country)) continue;
+    if (countryFilter === LATAM ? row.country === "Spain" : countryFilter && row.country !== countryFilter) continue;
+    const entry = cityTotals.get(row.value) ?? { offers: 0, countries: [] };
+    entry.offers += row.offers;
+    entry.countries.push(row.country);
+    cityTotals.set(row.value, entry);
   }
-  const roleOptions: Option[] = [...ROLES, OTHER_ROLE].filter((group) => roleTotals.has(group.role)).map((group) => ({ value: group.role, label: `${group.emoji} ${group.role}` }));
+  const roles = new Set(counts.filter((row) => row.kind === "role").map((row) => row.value));
+  const roleOptions: Option[] = [...ROLES, OTHER_ROLE].filter((group) => roles.has(group.role)).map((group) => ({ value: group.role, label: `${group.emoji} ${group.role}` }));
   const cityOptions: Option[] = [...cityTotals.entries()]
     .sort((a, b) => b[1].offers - a[1].offers || a[0].localeCompare(b[0]))
-    .map(([city, entry]) => ({
-      value: city,
-      label: city === REMOTE_CITY ? `🏠 ${city}` : `${COUNTRIES.filter((country) => entry.countries.has(country)).map((country) => COUNTRY_FLAGS[country]).join("")} ${city}`,
-    }));
+    .map(([city, entry]) => ({ value: city, label: city === REMOTE_CITY ? `🏠 ${city}` : `${entry.countries.map((country) => flagOf(country) ?? "").join("")} ${city}` }));
 
   const filters: JobFilters = {};
   if (search.company && companies.some((company) => company.id === search.company)) filters.company = search.company;
@@ -102,21 +106,6 @@ function OffersPage() {
     });
   }
 
-  const toggle = (key: keyof JobFilters, value: string) => () => setFilter(key, filters[key] === value ? undefined : value);
-  const total = (pick: (facet: (typeof facets)[number]) => number) => facets.reduce((sum, facet) => sum + pick(facet), 0);
-  const tiles = [
-    { key: "new", emoji: "🆕", name: "New in the last 24 hours", value: total((facet) => facet.fresh), active: filters.since === "1d", onClick: toggle("since", "1d"), highlight: true },
-    ...COUNTRIES.map((country) => ({
-      key: country,
-      emoji: COUNTRY_FLAGS[country],
-      name: country,
-      value: total((facet) => (facet.country === country ? facet.offers : 0)),
-      active: filters.country === country,
-      onClick: toggle("country", country),
-      highlight: false,
-    })),
-  ];
-
   const lastUpdate = companies.reduce<string | null>((latest, company) => (company.last_checked_at && (!latest || company.last_checked_at > latest) ? company.last_checked_at : latest), null);
   const sources = companies.filter((company) => company.last_check_status !== null && company.last_check_status !== "ok");
   const newSince = new Date(Date.now() - DAY_MS).toISOString();
@@ -129,29 +118,26 @@ function OffersPage() {
       />
 
       <section aria-label="Offers" className="space-y-4">
-        <div className="grid grid-cols-3 gap-3">
-          {tiles.map((tile) => (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Offers per country">
+          {countryPicks.map((pick) => (
             <button
-              key={tile.key}
+              key={pick.value}
               type="button"
-              onClick={tile.onClick}
-              aria-pressed={tile.active}
-              aria-label={`${tile.name}: ${tile.value} offers`}
-              title={tile.name}
-              className={`rounded-lg border p-3 text-left transition-colors ${
-                tile.active ? "border-primary bg-accent" : tile.highlight && tile.value > 0 ? "border-highlight bg-highlight-soft hover:bg-highlight-soft/70" : "border-border bg-card hover:bg-muted"
-              }`}
+              onClick={() => setFilter("country", filters.country === pick.value ? undefined : pick.value)}
+              aria-pressed={filters.country === pick.value}
+              aria-label={`${pick.value}: ${pick.offers} offers`}
+              title={pick.value}
+              className={`flex items-center gap-2 rounded-lg border px-3 py-2 transition-colors ${filters.country === pick.value ? "border-primary bg-accent" : "border-border bg-card hover:bg-muted"}`}
             >
-              <span className="block font-mono text-3xl text-foreground" data-testid={`count-${tile.key}`}>
-                {tile.value}
-              </span>
-              <span className="mt-1 block text-xl leading-none">{tile.emoji}</span>
+              <span className="text-xl leading-none">{flagOf(pick.value)}</span>
+              {pick.value === LATAM && <span className="text-sm font-medium text-foreground">{LATAM}</span>}
+              <span className="font-mono text-base text-foreground">{pick.offers}</span>
             </button>
           ))}
         </div>
 
         <div className="flex flex-wrap items-end gap-3">
-          <FilterSelect label="🌍 Country" name="Country" value={filters.country} onChange={(value) => setFilter("country", value)} options={COUNTRIES.map((country) => ({ value: country, label: COUNTRY_FLAGS[country] }))} allLabel="🇦🇷 🇪🇸" />
+          <FilterSelect label="🌍 Country" name="Country" value={filters.country} onChange={(value) => setFilter("country", value)} options={countryPicks.map((pick) => ({ value: pick.value, label: pick.value === LATAM ? `${COUNTRY_FLAGS[LATAM]} ${LATAM}` : (flagOf(pick.value) ?? pick.value), name: pick.value }))} allLabel="🌍 All" />
           <FilterSelect label="📍 City" name="City" value={filters.city} onChange={(value) => setFilter("city", value)} options={cityOptions} allLabel="All cities" />
           <FilterSelect label="🧑‍💻 Role" name="Role" value={filters.role} onChange={(value) => setFilter("role", value)} options={roleOptions} allLabel="All roles" />
           <FilterSelect label="🏢 Company" name="Company" value={filters.company} onChange={(value) => setFilter("company", value)} options={companies.map((company) => ({ value: company.id, label: company.name }))} allLabel="All companies" />
@@ -230,8 +216,14 @@ function FilterSelect(props: { label: string; name: string; value: string | unde
         <SelectContent>
           <SelectItem value="all">{props.allLabel}</SelectItem>
           {props.options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
+            <SelectItem key={option.value} value={option.value} title={option.name}>
+              {option.name ? (
+                <span role="img" aria-label={option.name}>
+                  {option.label}
+                </span>
+              ) : (
+                option.label
+              )}
             </SelectItem>
           ))}
         </SelectContent>
@@ -249,7 +241,9 @@ function JobRow({ job, fresh }: { job: Job; fresh: boolean }) {
             🆕
           </span>
         )}
-        <CountryFlag country={job.country} />
+        {job.countries.map((country) => (
+          <CountryFlag key={country} country={country} />
+        ))}
         <a href={job.url} target="_blank" rel="noreferrer" className="min-w-0 font-medium text-foreground underline-offset-4 hover:underline">
           {job.title} <ExternalLink className="mb-0.5 inline size-3 text-muted-foreground" />
         </a>

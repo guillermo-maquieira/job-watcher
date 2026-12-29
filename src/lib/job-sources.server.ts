@@ -184,17 +184,21 @@ async function fromWorkday(source: Extract<DetectedSource, { kind: "workday" }>,
 
 async function fromSmartRecruiters(company: string): Promise<RawJob[]> {
   const jobs: (RawJob | null)[] = [];
-  for (let page = 0; page < 5; page++) {
+  const readPage = async (page: number): Promise<number> => {
     const data = await getJson(`https://api.smartrecruiters.com/v1/companies/${encodeURIComponent(company)}/postings?limit=100&offset=${page * 100}`);
-    const content = arr(isObj(data) ? data["content"] : undefined);
-    for (const item of content) {
+    for (const item of arr(isObj(data) ? data["content"] : undefined)) {
       if (!isObj(item)) continue;
       const loc = isObj(item["location"]) ? item["location"] : {};
       const location = str(loc["fullLocation"]) || [str(loc["city"]), str(loc["region"]), str(loc["country"]).toUpperCase()].filter(Boolean).join(", ");
       const id = str(item["id"]);
       jobs.push(job(str(item["name"]), id ? `https://jobs.smartrecruiters.com/${encodeURIComponent(company)}/${id}` : "", location, toIso(item["releasedDate"]), loc["remote"] === true));
     }
-    if (content.length < 100) break;
+    return Number(isObj(data) ? (data["totalFound"] ?? 0) : 0);
+  };
+  // Large boards list thousands of openings: the first page tells how many, the rest are read four at a time.
+  const pages = Math.min(Math.ceil((await readPage(0)) / 100), MAX_JOBS / 100);
+  for (let page = 1; page < pages; page += 4) {
+    await Promise.all(Array.from({ length: Math.min(4, pages - page) }, (_, index) => readPage(page + index)));
   }
   return compact(jobs);
 }

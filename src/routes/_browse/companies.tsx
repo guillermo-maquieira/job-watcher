@@ -10,9 +10,9 @@ export const Route = createFileRoute("/_browse/companies")({
   head: () => ({
     meta: [
       { title: "Companies — Job Watcher" },
-      { name: "description", content: "Companies hiring in Argentina and Spain, each with its public job board." },
+      { name: "description", content: "Companies hiring in Latin America and Spain, each with its public job board." },
       { property: "og:title", content: "Companies — Job Watcher" },
-      { property: "og:description", content: "Companies hiring in Argentina and Spain, each with its public job board." },
+      { property: "og:description", content: "Companies hiring in Latin America and Spain, each with its public job board." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -30,11 +30,11 @@ function CompaniesPage() {
 
   return (
     <div>
-      <PageHeader title="🏢 Companies" description={`${companies.length} companies hiring in 🇦🇷 and 🇪🇸. Job boards are read every hour, and more companies are looked for every week.`} />
+      <PageHeader title="🏢 Companies" description={`${companies.length} companies hiring in 🌎 LATAM and 🇪🇸. Job boards are read around the clock, and more companies are looked for every day.`} />
 
       {paused && (
         <p className="mb-4 rounded-lg border border-warning/40 bg-card p-3 text-sm text-foreground" role="status">
-          ⚠️ The weekly search for new companies is paused. {paused.message}
+          ⚠️ The daily search for new companies is paused. {paused.message}
         </p>
       )}
 

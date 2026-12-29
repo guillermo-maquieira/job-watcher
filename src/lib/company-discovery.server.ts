@@ -1,10 +1,10 @@
-// Weekly search for more companies. The model only proposes candidates (kept in a private
+// Daily search for more companies, one country a day in turn. The model only proposes candidates (kept in a private
 // waiting list); the hourly update reads each candidate's job board and lists the company
-// only when it has openings in that country.
+// only when it has openings in a covered country.
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { findCandidates } from "./company-suggestions.server";
-import type { Country } from "./countries";
-import { countryOf, normalizeJobUrl, normalizeText } from "./job-matching";
+import { COUNTRIES, isCountry, type Country } from "./countries";
+import { normalizeJobUrl, normalizeText, placesOf } from "./job-matching";
 import { fetchCompanyJobs } from "./job-sources.server";
 
 /** Companies added automatically have no person behind them. */
@@ -22,9 +22,25 @@ function weekKey(date: Date): string {
   return `${day.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
 }
 
+/** The country to search today: one whose search was cut off this week, else the one searched longest ago. */
+async function nextCountry(): Promise<Country> {
+  const { data, error } = await supabaseAdmin.from("discovery_runs").select("country, week, status, candidates").order("started_at", { ascending: false }).order("id").limit(200);
+  if (error) throw new Error("Couldn't read the earlier searches.");
+  const week = weekKey(new Date());
+  const cutOff = data.find((run) => run.week === week && run.status === "running" && run.candidates < MAX_ATTEMPTS - 1);
+  if (cutOff && isCountry(cutOff.country)) return cutOff.country;
+  // Newest first, so a higher position means searched longer ago; never searched comes first.
+  const age = (country: Country) => {
+    const position = data.findIndex((run) => run.country === country);
+    return position === -1 ? Infinity : position;
+  };
+  return COUNTRIES.reduce((oldest, country) => (age(country) > age(oldest) ? country : oldest));
+}
+
 export type DiscoveryResult = { country: Country; status: "skipped" | "ok" | "paused" | "failed"; candidates: number };
 
-export async function discoverCompanies(country: Country): Promise<DiscoveryResult> {
+export async function discoverCompanies(requested?: Country): Promise<DiscoveryResult> {
+  const country = requested ?? (await nextCountry());
   // The run row is the lock: a second call in the same week fails the unique key. A run cut off
   // mid-way stays "running"; after STALE_RUN_MS it may be taken over, at most MAX_ATTEMPTS times.
   const week = weekKey(new Date());
@@ -82,7 +98,7 @@ export async function discoverCompanies(country: Country): Promise<DiscoveryResu
   return { country, status: "ok", candidates: saved };
 }
 
-/** Reads the job boards of a few waiting candidates and lists the ones with openings in their country. */
+/** Reads the job boards of a few waiting candidates and lists the ones with openings in a covered country. */
 export async function verifyCandidates(limit: number): Promise<number> {
   const { data: pending, error } = await supabaseAdmin
     .from("company_candidates")
@@ -106,7 +122,7 @@ export async function verifyCandidates(limit: number): Promise<number> {
         const known = knownUrls.has(normalizeJobUrl(candidate.careers_url).toLowerCase()) || knownNames.has(normalizeText(candidate.name));
         if (!known) {
           const fetched = await fetchCompanyJobs(candidate.careers_url, candidate.country);
-          const local = fetched.status === "ok" && fetched.jobs.some((job) => countryOf(job.location) === candidate.country);
+          const local = fetched.status === "ok" && fetched.jobs.some((job) => placesOf(job).countries.length > 0);
           if (local) {
             const { error: insertError } = await supabaseAdmin.from("companies").insert({ user_id: NO_OWNER, name: candidate.name, careers_url: candidate.careers_url });
             if (insertError) throw insertError;
