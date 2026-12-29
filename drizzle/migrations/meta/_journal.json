@@ -50,6 +50,13 @@
       "when": 1798556465749,
       "tag": "0006_multi_country_offers",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798558755310,
+      "tag": "0007_contract_types_and_company_places",
+      "breakpoints": true
     }
   ]
 }

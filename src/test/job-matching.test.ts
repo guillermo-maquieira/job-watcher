@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dedupeJobs, placesOf, roleOf, matchesPlace, matchesWatch, normalizeJobUrl, type RawJob } from "@/lib/job-matching";
+import { contractOf, dedupeJobs, placesOf, roleOf, matchesPlace, matchesWatch, normalizeJobUrl, type RawJob } from "@/lib/job-matching";
 import { COUNTRIES, isCountry, LATAM_COUNTRIES } from "@/lib/countries";
 import { detectSource } from "@/lib/job-source-detect";
 import { parseFeed } from "@/lib/job-sources.server";
@@ -12,6 +12,7 @@ const make = (over: Partial<RawJob> = {}): RawJob => ({
   postedAt: null,
   remote: false,
   ...over,
+  employmentType: over.employmentType ?? null,
 });
 
 describe("matching a listing to a watch", () => {
@@ -76,7 +77,7 @@ describe("recognising job sources", () => {
   it("reads listings from an RSS feed", () => {
     const xml = `<rss><channel><item><title><![CDATA[QA &amp; Test Lead]]></title><link>https://acme.com/jobs/9</link><pubDate>Mon, 21 Dec 2026 10:00:00 GMT</pubDate><location>Madrid</location></item></channel></rss>`;
     expect(parseFeed(xml, "https://acme.com/feed")).toEqual([
-      { title: "QA & Test Lead", url: "https://acme.com/jobs/9", location: "Madrid", postedAt: "2026-12-21T10:00:00.000Z", remote: false },
+      { title: "QA & Test Lead", url: "https://acme.com/jobs/9", location: "Madrid", postedAt: "2026-12-21T10:00:00.000Z", remote: false, employmentType: null },
     ]);
   });
 });
@@ -134,6 +135,23 @@ describe("countries covered", () => {
   it("files a listing open to the whole region under LATAM", () => {
     expect(places("Remote - LATAM")).toEqual({ countries: ["LATAM"], cities: ["Remote"] });
     expect(places("Latin America, Brazil").countries).toEqual(["Brazil"]);
+  });
+});
+
+describe("contract groups", () => {
+  it("normalizes the contract values used by job boards", () => {
+    expect(contractOf({ title: "Engineer", location: "Madrid", employmentType: "FULL_TIME" })).toBe("Full-time");
+    expect(contractOf({ title: "Engineer", location: "Madrid", employmentType: "PART_TIME" })).toBe("Part-time");
+    expect(contractOf({ title: "Engineer", location: "Madrid", employmentType: "Contractor" })).toBe("Contractor");
+    expect(contractOf({ title: "Engineer", location: "Madrid", employmentType: "Internship" })).toBe("Internship");
+    expect(contractOf({ title: "Engineer", location: "Madrid", employmentType: "Temporary contract" })).toBe("Temporary");
+  });
+
+  it("uses explicit title terms when the board omits a contract field", () => {
+    expect(contractOf({ title: "Backend Engineer — Part-time", location: "Madrid" })).toBe("Part-time");
+    expect(contractOf({ title: "Contract Manager", location: "Madrid" })).toBeNull();
+    expect(contractOf({ title: "International Product Manager", location: "Madrid" })).toBeNull();
+    expect(contractOf({ title: "Backend Engineer", location: "Madrid" })).toBeNull();
   });
 });
 

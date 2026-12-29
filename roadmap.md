@@ -8,3 +8,6 @@
 - [x] Cover all of Latin America and Spain, by region, country and city
 - [x] New offers always on top, without a New filter
 - [x] Show 🌎 LATAM and 🇪🇸 Spain together on the homepage
+- [x] Make company choices follow the selected country and city
+- [x] Add a contract-type filter from job-board data
+- [x] Verify the new filters keep offers ordered newest to oldest

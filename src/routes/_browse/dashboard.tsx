@@ -9,18 +9,18 @@ import { SourceStatus } from "@/components/source-status";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cityIsIn, flagOf, isCountry, LATAM } from "@/lib/countries";
-import { OTHER_ROLE, REMOTE_CITY, roleEmoji, ROLES } from "@/lib/job-matching";
-import { companiesQuery, placeCountsQuery, jobsQuery, SINCE_DAYS, type Job, type JobFilters } from "@/lib/queries";
+import { CONTRACTS, contractEmoji, OTHER_ROLE, REMOTE_CITY, roleEmoji, ROLES } from "@/lib/job-matching";
+import { companiesQuery, companyOptionsQuery, placeCountsQuery, jobsQuery, SINCE_DAYS, type Job, type JobFilters } from "@/lib/queries";
 
 const SINCE_OPTIONS = [
   { value: "7d", label: "Last 7 days" },
   { value: "30d", label: "Last 30 days" },
 ];
-const FILTER_KEYS = ["company", "country", "role", "city", "since"] as const;
+const FILTER_KEYS = ["company", "country", "role", "city", "contract", "since"] as const;
 const DAY_MS = 86_400_000;
 
 const TITLE = "Job offers in Latin America and Spain — Job Watcher";
-const DESCRIPTION = "New job offers from companies hiring in Latin America and Spain, updated automatically, with filters by country, company, role, city and date.";
+const DESCRIPTION = "New job offers from companies hiring in Latin America and Spain, updated automatically, with filters by country, company, role, city, contract and date.";
 
 export const Route = createFileRoute("/_browse/dashboard")({
   validateSearch: (search: Record<string, unknown>): JobFilters => {
@@ -41,7 +41,8 @@ export const Route = createFileRoute("/_browse/dashboard")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(companiesQuery), context.queryClient.ensureQueryData(placeCountsQuery)]),
+  loaderDeps: ({ search }) => ({ country: search.country ?? "", city: search.city ?? "" }),
+  loader: ({ context, deps }) => Promise.all([context.queryClient.ensureQueryData(companiesQuery), context.queryClient.ensureQueryData(placeCountsQuery), context.queryClient.ensureQueryData(companyOptionsQuery(deps))]),
   component: OffersPage,
   errorComponent: PageError,
   notFoundComponent: PageNotFound,
@@ -78,15 +79,25 @@ function OffersPage() {
   }
   const roles = new Set(counts.filter((row) => row.kind === "role").map((row) => row.value));
   const roleOptions: Option[] = [...ROLES, OTHER_ROLE].filter((group) => roles.has(group.role)).map((group) => ({ value: group.role, label: `${group.emoji} ${group.role}` }));
+  const contractTypes = new Set(counts.filter((row) => row.kind === "contract").map((row) => row.value));
+  const contractOptions: Option[] = CONTRACTS.filter((group) => contractTypes.has(group.type)).map((group) => ({ value: group.type, label: `${group.emoji} ${group.type}` }));
   const cityOptions: Option[] = [...cityTotals.entries()]
     .sort((a, b) => b[1].offers - a[1].offers || a[0].localeCompare(b[0]))
     .map(([city, entry]) => ({ value: city, label: city === REMOTE_CITY ? `🏠 ${city}` : `${entry.countries.map((country) => flagOf(country) ?? "").join("")} ${city}` }));
+  const selectedCity = search.city && cityOptions.some((option) => option.value === search.city) ? search.city : undefined;
+  const { data: companyIds } = useSuspenseQuery(companyOptionsQuery({ country: countryFilter ?? "", city: selectedCity ?? "" }));
+  const companyById = new Map(companies.map((company) => [company.id, company]));
+  const companyOptions: Option[] = companyIds.flatMap((id) => {
+    const company = companyById.get(id);
+    return company ? [{ value: company.id, label: company.name }] : [];
+  });
 
   const filters: JobFilters = {};
-  if (search.company && companies.some((company) => company.id === search.company)) filters.company = search.company;
+  if (search.company && companyOptions.some((option) => option.value === search.company)) filters.company = search.company;
   if (countryFilter) filters.country = countryFilter;
   if (search.role && roleOptions.some((option) => option.value === search.role)) filters.role = search.role;
-  if (search.city && cityOptions.some((option) => option.value === search.city)) filters.city = search.city;
+  if (selectedCity) filters.city = selectedCity;
+  if (search.contract && contractOptions.some((option) => option.value === search.contract)) filters.contract = search.contract;
   if (search.since && SINCE_DAYS[search.since]) filters.since = search.since;
   const hasFilters = Object.keys(filters).length > 0;
 
@@ -100,6 +111,11 @@ function OffersPage() {
       search: (prev) => {
         const next: JobFilters = { ...prev };
         delete next[key];
+        if (key === "country" || key === "city") {
+          // A company that exists in the old place may not exist in the new one.
+          delete next.company;
+          if (key === "country") delete next.city;
+        }
         if (value) next[key] = value;
         return next;
       },
@@ -140,7 +156,8 @@ function OffersPage() {
           <FilterSelect label="🌍 Country" name="Country" value={filters.country} onChange={(value) => setFilter("country", value)} options={countryPicks.map((pick) => ({ value: pick.value, label: `${flagOf(pick.value) ?? ""} ${pick.value}`, name: pick.value }))} allLabel="🌍 All" />
           <FilterSelect label="📍 City" name="City" value={filters.city} onChange={(value) => setFilter("city", value)} options={cityOptions} allLabel="All cities" />
           <FilterSelect label="🧑‍💻 Role" name="Role" value={filters.role} onChange={(value) => setFilter("role", value)} options={roleOptions} allLabel="All roles" />
-          <FilterSelect label="🏢 Company" name="Company" value={filters.company} onChange={(value) => setFilter("company", value)} options={companies.map((company) => ({ value: company.id, label: company.name }))} allLabel="All companies" />
+          <FilterSelect label="📄 Contract" name="Contract" value={filters.contract} onChange={(value) => setFilter("contract", value)} options={contractOptions} allLabel="All contracts" />
+          <FilterSelect label="🏢 Company" name="Company" value={filters.company} onChange={(value) => setFilter("company", value)} options={companyOptions} allLabel="All companies" />
           <FilterSelect label="📅 Found" name="Found" value={filters.since} onChange={(value) => setFilter("since", value)} options={SINCE_OPTIONS} allLabel="Any time" />
           {hasFilters && (
             <Button variant="ghost" onClick={() => void navigate({ to: ".", replace: true, search: {} })}>
@@ -234,7 +251,7 @@ function FilterSelect(props: { label: string; name: string; value: string | unde
 
 function JobRow({ job, fresh }: { job: Job; fresh: boolean }) {
   return (
-    <li className={`border-l-4 px-4 py-3 ${fresh ? "border-l-highlight bg-highlight-soft" : "border-l-transparent"}`} data-testid="job-row" data-new={fresh}>
+    <li className={`border-l-4 px-4 py-3 ${fresh ? "border-l-highlight bg-highlight-soft" : "border-l-transparent"}`} data-testid="job-row" data-new={fresh} data-first-seen={job.first_seen_at}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {fresh && (
           <span role="img" aria-label="New" title="New in the last 24 hours">
@@ -252,6 +269,7 @@ function JobRow({ job, fresh }: { job: Job; fresh: boolean }) {
         🏢 <span className="font-medium text-foreground">{job.company_name}</span>
         {job.location && ` · 📍 ${job.location}`}
         {job.role && ` · ${roleEmoji(job.role)} ${job.role}`}
+        {job.employment_type && ` · ${contractEmoji(job.employment_type)} ${job.employment_type}`}
       </p>
       <p className="mt-0.5 font-mono text-xs text-muted-foreground">
         📅 {job.posted_at ? `Posted ${format(new Date(job.posted_at), "d MMM yyyy")}` : "Posted date unknown"} · Found {formatDistanceToNow(new Date(job.first_seen_at), { addSuffix: true })}

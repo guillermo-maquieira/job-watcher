@@ -170,6 +170,7 @@ export type Database = {
           countries: string[]
           country: string | null
           created_at: string
+          employment_type: string | null
           first_seen_at: string
           id: string
           location: string
@@ -191,6 +192,7 @@ export type Database = {
           countries?: string[]
           country?: string | null
           created_at?: string
+          employment_type?: string | null
           first_seen_at?: string
           id?: string
           location?: string
@@ -211,6 +213,7 @@ export type Database = {
           countries?: string[]
           country?: string | null
           created_at?: string
+          employment_type?: string | null
           first_seen_at?: string
           id?: string
           location?: string
@@ -294,6 +297,16 @@ export type Database = {
       }
     }
     Views: {
+      job_company_counts: {
+        Row: {
+          city: string | null
+          company_id: string | null
+          country: string | null
+          offers: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       job_facets: {
         Row: {
           city: string | null

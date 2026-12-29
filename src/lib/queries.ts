@@ -8,7 +8,7 @@ export type Company = Tables<"companies">;
 export type Job = Tables<"jobs">;
 
 /** Every filter is a value picked from a list: nothing is typed. */
-export type JobFilters = { company?: string; country?: string; role?: string; city?: string; since?: string };
+export type JobFilters = { company?: string; country?: string; role?: string; city?: string; contract?: string; since?: string };
 
 export const companiesQuery = queryOptions({
   queryKey: ["companies"],
@@ -40,6 +40,28 @@ export const placeCountsQuery = queryOptions({
   },
 });
 
+/** Company IDs that actually have offers in the selected place. */
+export function companyOptionsQuery(filters: Pick<JobFilters, "country" | "city">) {
+  return queryOptions({
+    queryKey: ["jobs", "company-options", filters.country ?? "", filters.city ?? ""],
+    queryFn: async (): Promise<string[]> => {
+      let query = supabase.from("job_company_counts").select("company_id, country, city, offers");
+      if (filters.city) {
+        query = query.eq("city", filters.city);
+        if (filters.country === LATAM) query = query.neq("country", "Spain");
+        else if (filters.country) query = query.eq("country", filters.country);
+      } else if (filters.country) {
+        query = query.eq("country", filters.country).is("city", null);
+      } else {
+        query = query.is("country", null).is("city", null);
+      }
+      const { data, error } = await query.order("offers", { ascending: false }).order("company_id");
+      if (error) throw error;
+      return [...new Set(data.flatMap((row) => (row.company_id ? [row.company_id] : [])))];
+    },
+  });
+}
+
 const PAGE_SIZE = 50;
 export const SINCE_DAYS: Record<string, number> = { "7d": 7, "30d": 30 };
 
@@ -55,6 +77,7 @@ export function jobsQuery(filters: JobFilters) {
       else query = query.not("countries", "eq", "{}");
       if (filters.role) query = query.eq("role", filters.role);
       if (filters.city) query = query.contains("cities", [filters.city]);
+      if (filters.contract) query = query.eq("employment_type", filters.contract);
       const days = filters.since ? SINCE_DAYS[filters.since] : undefined;
       if (days) query = query.gte("first_seen_at", new Date(Date.now() - days * 86_400_000).toISOString());
       const { data, error } = await query

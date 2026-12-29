@@ -7,6 +7,7 @@ export type RawJob = {
   location: string;
   postedAt: string | null;
   remote: boolean;
+  employmentType: string | null;
 };
 
 export type WatchRule = {
@@ -213,4 +214,52 @@ export function roleOf(title: string): Role {
 
 export function roleEmoji(role: string | null): string {
   return ROLES.find((group) => group.role === role)?.emoji ?? OTHER_ROLE.emoji;
+}
+
+/** Contract groups for the contract pick-list. Null means the source did not specify one. */
+export const CONTRACTS = [
+  { type: "Full-time", emoji: "🕒" },
+  { type: "Part-time", emoji: "🌗" },
+  { type: "Contractor", emoji: "📄" },
+  { type: "Internship", emoji: "🎓" },
+  { type: "Temporary", emoji: "⏳" },
+  { type: "Other", emoji: "🗂️" },
+] as const;
+export type Contract = (typeof CONTRACTS)[number]["type"];
+
+const CONTRACT_TERMS: Record<Contract, string[]> = {
+  "Full-time": ["full time", "fulltime", "tiempo completo", "jornada completa"],
+  "Part-time": ["part time", "parttime", "medio tiempo", "media jornada", "jornada parcial", "tiempo parcial", "meio periodo", "tempo parcial"],
+  Contractor: ["contractor", "contract", "freelance", "freelancer", "consultant", "contratista", "autonomo", "prestacion de servicios", "prestador de servicios"],
+  Internship: ["internship", "intern", "practicas", "becario", "beca", "estagio", "estagiario", "trainee"],
+  Temporary: ["temporary", "temp", "temporal", "interino", "interina", "temporario", "fixed term"],
+  Other: ["other", "volunteer", "voluntario", "per diem"],
+};
+
+// Temporary contract must win over the generic word contract.
+const CONTRACT_MATCH_ORDER: Contract[] = ["Full-time", "Part-time", "Internship", "Temporary", "Contractor", "Other"];
+
+/** Contract terms are whole words: "intern" must not match "international". */
+function contractHasTerm(text: string, term: string): boolean {
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^a-z0-9])${escaped}($|[^a-z0-9])`).test(text);
+}
+
+/** Read a board's contract field, with a conservative title/location fallback for older feeds. */
+export function contractOf(job: { title: string; location: string; employmentType?: string | null }): Contract | null {
+  const explicit = normalizeText(job.employmentType ?? "").replace(/[_-]/g, " ");
+  for (const type of CONTRACT_MATCH_ORDER) {
+    if (CONTRACT_TERMS[type].some((term) => contractHasTerm(explicit, term))) return type;
+  }
+  const text = normalizeText(`${job.title} ${job.location}`).replace(/[_-]/g, " ");
+  for (const type of CONTRACT_MATCH_ORDER) {
+    // "Contract Manager" and "Consultant" are roles, not necessarily contractor offers.
+    const terms = type === "Contractor" ? CONTRACT_TERMS[type].filter((term) => term !== "contract" && term !== "consultant") : CONTRACT_TERMS[type];
+    if (terms.some((term) => contractHasTerm(text, term))) return type;
+  }
+  return null;
+}
+
+export function contractEmoji(contract: string | null): string {
+  return CONTRACTS.find((group) => group.type === contract)?.emoji ?? "📄";
 }

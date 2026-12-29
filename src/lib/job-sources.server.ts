@@ -96,6 +96,26 @@ const isObj = (value: unknown): value is Obj => typeof value === "object" && val
 const str = (value: unknown): string => (typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "");
 const arr = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
+const EMPLOYMENT_KEYS = ["employmentType", "employment_type", "employmenttype", "commitment", "jobType", "job_type", "contractType", "contract_type", "typeOfEmployment", "type_of_employment", "workType", "work_type"];
+
+function textValue(value: unknown): string {
+  if (Array.isArray(value)) return value.map(textValue).filter(Boolean).join(" / ");
+  if (isObj(value)) return str(value["label"]) || str(value["name"]) || str(value["value"]) || str(value["id"]);
+  return str(value);
+}
+
+/** Boards use different names and shapes for the same contract field. */
+function employmentText(item: Obj): string {
+  for (const key of EMPLOYMENT_KEYS) {
+    const value = textValue(item[key]);
+    if (value) return value;
+  }
+  for (const field of arr(item["metadata"])) {
+    if (isObj(field) && /employment|contract|commitment|job type/i.test(str(field["name"]))) return textValue(field["value"]);
+  }
+  return "";
+}
+
 function toIso(value: unknown): string | null {
   if (typeof value !== "string" && typeof value !== "number") return null;
   if (value === "") return null;
@@ -103,9 +123,9 @@ function toIso(value: unknown): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
-function job(title: string, url: string, location: string, postedAt: string | null, remote = false): RawJob | null {
+function job(title: string, url: string, location: string, postedAt: string | null, remote = false, employmentType: string | null = null): RawJob | null {
   if (!title || !/^https?:\/\//i.test(url)) return null;
-  return { title: title.slice(0, 300), url: url.slice(0, 1000), location: location.slice(0, 300), postedAt, remote };
+  return { title: title.slice(0, 300), url: url.slice(0, 1000), location: location.slice(0, 300), postedAt, remote, employmentType };
 }
 
 const compact = (jobs: (RawJob | null)[]): RawJob[] => jobs.filter((item): item is RawJob => item !== null).slice(0, MAX_JOBS);
@@ -116,7 +136,7 @@ async function fromGreenhouse(token: string): Promise<RawJob[]> {
     arr(isObj(data) ? data["jobs"] : undefined).map((item) => {
       if (!isObj(item)) return null;
       const location = isObj(item["location"]) ? str(item["location"]["name"]) : "";
-      return job(str(item["title"]), str(item["absolute_url"]), location, toIso(item["first_published"] ?? item["updated_at"]));
+      return job(str(item["title"]), str(item["absolute_url"]), location, toIso(item["first_published"] ?? item["updated_at"]), false, employmentText(item) || null);
     }),
   );
 }
@@ -130,7 +150,7 @@ async function fromLever(slug: string, eu: boolean): Promise<RawJob[]> {
       const categories = isObj(item["categories"]) ? item["categories"] : {};
       const all = arr(categories["allLocations"]).map(str).filter(Boolean);
       const location = all.length > 0 ? all.join(" / ") : str(categories["location"]);
-      return job(str(item["text"]), str(item["hostedUrl"]), location, toIso(item["createdAt"]), str(item["workplaceType"]) === "remote");
+      return job(str(item["text"]), str(item["hostedUrl"]), location, toIso(item["createdAt"]), str(item["workplaceType"]) === "remote", str(categories["commitment"]) || employmentText(item) || null);
     }),
   );
 }
@@ -142,7 +162,7 @@ async function fromAshby(org: string): Promise<RawJob[]> {
       if (!isObj(item)) return null;
       const extra = arr(item["secondaryLocations"]).map((loc) => (isObj(loc) ? str(loc["location"]) : "")).filter(Boolean);
       const location = [str(item["location"]), ...extra].filter(Boolean).join(" / ");
-      return job(str(item["title"]), str(item["jobUrl"]), location, toIso(item["publishedAt"]), item["isRemote"] === true);
+      return job(str(item["title"]), str(item["jobUrl"]), location, toIso(item["publishedAt"]), item["isRemote"] === true, employmentText(item) || null);
     }),
   );
 }
@@ -174,7 +194,7 @@ async function fromWorkday(source: Extract<DetectedSource, { kind: "workday" }>,
     for (const item of postings) {
       if (!isObj(item)) continue;
       const path = str(item["externalPath"]);
-      jobs.push(job(str(item["title"]), path ? `https://${source.host}/${source.site}${path}` : "", str(item["locationsText"]), workdayPosted(str(item["postedOn"]))));
+      jobs.push(job(str(item["title"]), path ? `https://${source.host}/${source.site}${path}` : "", str(item["locationsText"]), workdayPosted(str(item["postedOn"])), false, employmentText(item) || null));
     }
     if (postings.length < pageSize) break;
   }
@@ -191,7 +211,7 @@ async function fromSmartRecruiters(company: string): Promise<RawJob[]> {
       const loc = isObj(item["location"]) ? item["location"] : {};
       const location = str(loc["fullLocation"]) || [str(loc["city"]), str(loc["region"]), str(loc["country"]).toUpperCase()].filter(Boolean).join(", ");
       const id = str(item["id"]);
-      jobs.push(job(str(item["name"]), id ? `https://jobs.smartrecruiters.com/${encodeURIComponent(company)}/${id}` : "", location, toIso(item["releasedDate"]), loc["remote"] === true));
+      jobs.push(job(str(item["name"]), id ? `https://jobs.smartrecruiters.com/${encodeURIComponent(company)}/${id}` : "", location, toIso(item["releasedDate"]), loc["remote"] === true, employmentText(item) || null));
     }
     return Number(isObj(data) ? (data["totalFound"] ?? 0) : 0);
   };
@@ -209,7 +229,7 @@ async function fromRecruitee(host: string): Promise<RawJob[]> {
     arr(isObj(data) ? data["offers"] : undefined).map((item) => {
       if (!isObj(item)) return null;
       const location = str(item["location"]) || [str(item["city"]), str(item["country"])].filter(Boolean).join(", ");
-      return job(str(item["title"]), str(item["careers_url"]), location, toIso(item["published_at"] ?? item["created_at"]), item["remote"] === true);
+      return job(str(item["title"]), str(item["careers_url"]), location, toIso(item["published_at"] ?? item["created_at"]), item["remote"] === true, employmentText(item) || null);
     }),
   );
 }
@@ -220,7 +240,7 @@ async function fromWorkable(slug: string): Promise<RawJob[]> {
     arr(isObj(data) ? data["jobs"] : undefined).map((item) => {
       if (!isObj(item)) return null;
       const location = [str(item["city"]), str(item["state"]), str(item["country"])].filter(Boolean).join(", ");
-      return job(str(item["title"]), str(item["url"]) || str(item["shortlink"]), location, toIso(item["published_on"] ?? item["created_at"]), item["telecommuting"] === true);
+      return job(str(item["title"]), str(item["url"]) || str(item["shortlink"]), location, toIso(item["published_on"] ?? item["created_at"]), item["telecommuting"] === true, employmentText(item) || null);
     }),
   );
 }
@@ -268,7 +288,8 @@ export function parseFeed(xml: string, baseUrl: string): RawJob[] {
       }
       const location = tag(block, ["location", "job:location", "job_listing:location", "georss:featurename", "region", "city"]);
       const posted = toIso(tag(block, ["pubDate", "published", "dc:date", "updated"]));
-      return job(tag(block, ["title"]), link, location, posted);
+      const employmentType = tag(block, ["employmentType", "employment_type", "job:employmenttype", "job:employment_type", "commitment", "contractType", "job:type"]);
+      return job(tag(block, ["title"]), link, location, posted, false, employmentType || null);
     }),
   );
 }
@@ -305,7 +326,7 @@ export function parseGenericJson(data: unknown, baseUrl: string): RawJob[] {
             link = "";
           }
           const place = locationText(pick(item, LOCATION_KEYS));
-          return job(str(pick(item, TITLE_KEYS)), link, place, toIso(pick(item, DATE_KEYS)), item["remote"] === true || item["isRemote"] === true);
+          return job(str(pick(item, TITLE_KEYS)), link, place, toIso(pick(item, DATE_KEYS)), item["remote"] === true || item["isRemote"] === true, employmentText(item) || null);
         }),
       );
       if (found.length > best.length) best = found;
@@ -342,7 +363,7 @@ function parseJsonLd(html: string, pageUrl: string): RawJob[] {
       } catch {
         link = pageUrl;
       }
-      out.push(job(decodeEntities(str(node["title"])), link, places.join(" / "), toIso(node["datePosted"]), str(node["jobLocationType"]).toUpperCase() === "TELECOMMUTE"));
+      out.push(job(decodeEntities(str(node["title"])), link, places.join(" / "), toIso(node["datePosted"]), str(node["jobLocationType"]).toUpperCase() === "TELECOMMUTE", textValue(node["employmentType"]) || null));
     }
   };
   for (const script of scripts) {
