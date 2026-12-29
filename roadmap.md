@@ -16,3 +16,4 @@
 - [x] Order by posting date and verify every country with offers, combined filters, and pagination
 - [x] Add Companies beside Offers on the homepage and change Browse offers to Get started →
 - [x] Check whether Free-plan allowances can support hourly updates using recorded running costs
+- [x] Show the unread-companies list at the bottom of the Companies page instead of the Offers page

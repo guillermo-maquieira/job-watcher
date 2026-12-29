@@ -4,6 +4,7 @@ import { ExternalLink } from "lucide-react";
 
 import { PageError, PageHeader, PageNotFound } from "@/components/page-states";
 import { SourceStatus } from "@/components/source-status";
+import { Button } from "@/components/ui/button";
 import { companiesQuery, discoveryQuery } from "@/lib/queries";
 
 export const Route = createFileRoute("/_browse/companies")({
@@ -27,6 +28,7 @@ function CompaniesPage() {
   const { data: companies } = useSuspenseQuery(companiesQuery);
   const { data: runs } = useSuspenseQuery(discoveryQuery);
   const paused = runs.find((run) => run.status === "paused");
+  const unread = companies.filter((company) => company.last_check_status !== null && company.last_check_status !== "ok");
 
   return (
     <div>
@@ -74,6 +76,34 @@ function CompaniesPage() {
             </li>
           ))}
         </ul>
+      )}
+
+      {unread.length > 0 && (
+        <section aria-labelledby="sources-heading" className="mt-8">
+          <h2 id="sources-heading" className="mb-2 font-display text-2xl text-foreground">
+            ⚠️ Companies that couldn't be read
+          </h2>
+          <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+            {unread.map((company) => (
+              <li key={company.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 text-sm" data-testid="source-row">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                    <span className="font-medium text-foreground">{company.name}</span>
+                    <SourceStatus status={company.last_check_status} />
+                  </div>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{company.last_check_message}</p>
+                </div>
+                {company.careers_url && (
+                  <Button asChild variant="outline" size="sm">
+                    <a href={company.careers_url} target="_blank" rel="noreferrer">
+                      Open job board <ExternalLink />
+                    </a>
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </div>
   );

@@ -5,7 +5,6 @@ import { ExternalLink, X } from "lucide-react";
 
 import { CountryFlag } from "@/components/country-flag";
 import { PageError, PageHeader, PageNotFound } from "@/components/page-states";
-import { SourceStatus } from "@/components/source-status";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cityIsIn, countriesForDisplay, flagOf, isCountry, LATAM } from "@/lib/countries";
@@ -123,7 +122,6 @@ function OffersPage() {
   }
 
   const lastUpdate = companies.reduce<string | null>((latest, company) => (company.last_checked_at && (!latest || company.last_checked_at > latest) ? company.last_checked_at : latest), null);
-  const sources = companies.filter((company) => company.last_check_status !== null && company.last_check_status !== "ok");
   const newSince = new Date(Date.now() - DAY_MS).toISOString();
 
   return (
@@ -190,34 +188,6 @@ function OffersPage() {
           </div>
         )}
       </section>
-
-      {sources.length > 0 && (
-        <section aria-labelledby="sources-heading">
-          <h2 id="sources-heading" className="mb-2 font-display text-2xl text-foreground">
-            ⚠️ Companies that couldn't be read
-          </h2>
-          <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
-            {sources.map((company) => (
-              <li key={company.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 text-sm" data-testid="source-row">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                    <span className="font-medium text-foreground">{company.name}</span>
-                    <SourceStatus status={company.last_check_status} />
-                  </div>
-                  <p className="mt-0.5 text-xs text-muted-foreground">{company.last_check_message}</p>
-                </div>
-                {company.careers_url && (
-                  <Button asChild variant="outline" size="sm">
-                    <a href={company.careers_url} target="_blank" rel="noreferrer">
-                      Open job board <ExternalLink />
-                    </a>
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
     </div>
   );
 }
