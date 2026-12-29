@@ -8,7 +8,7 @@ import { PageError, PageHeader, PageNotFound } from "@/components/page-states";
 import { SourceStatus } from "@/components/source-status";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { cityIsIn, flagOf, isCountry, LATAM } from "@/lib/countries";
+import { cityIsIn, countriesForDisplay, flagOf, isCountry, LATAM } from "@/lib/countries";
 import { CONTRACTS, contractEmoji, OTHER_ROLE, REMOTE_CITY, roleEmoji, ROLES } from "@/lib/job-matching";
 import { companiesQuery, companyOptionsQuery, placeCountsQuery, jobsQuery, SINCE_DAYS, type Job, type JobFilters } from "@/lib/queries";
 
@@ -177,7 +177,7 @@ function OffersPage() {
         ) : (
           <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
             {rows.map((job) => (
-              <JobRow key={job.id} job={job} fresh={job.first_seen_at >= newSince} />
+              <JobRow key={job.id} job={job} fresh={job.first_seen_at >= newSince} selectedCountry={filters.country} />
             ))}
           </ul>
         )}
@@ -249,16 +249,16 @@ function FilterSelect(props: { label: string; name: string; value: string | unde
   );
 }
 
-function JobRow({ job, fresh }: { job: Job; fresh: boolean }) {
+function JobRow({ job, fresh, selectedCountry }: { job: Job; fresh: boolean; selectedCountry: string | undefined }) {
   return (
-    <li className={`border-l-4 px-4 py-3 ${fresh ? "border-l-highlight bg-highlight-soft" : "border-l-transparent"}`} data-testid="job-row" data-new={fresh} data-first-seen={job.first_seen_at}>
+    <li className={`border-l-4 px-4 py-3 ${fresh ? "border-l-highlight bg-highlight-soft" : "border-l-transparent"}`} data-testid="job-row" data-new={fresh} data-first-seen={job.first_seen_at} data-posted-at={job.posted_at ?? ""}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {fresh && (
           <span role="img" aria-label="New" title="New in the last 24 hours">
             🆕
           </span>
         )}
-        {job.countries.map((country) => (
+        {countriesForDisplay(job.countries, selectedCountry).map((country) => (
           <CountryFlag key={country} country={country} />
         ))}
         <a href={job.url} target="_blank" rel="noreferrer" className="min-w-0 font-medium text-foreground underline-offset-4 hover:underline">

@@ -81,9 +81,9 @@ export function jobsQuery(filters: JobFilters) {
       const days = filters.since ? SINCE_DAYS[filters.since] : undefined;
       if (days) query = query.gte("first_seen_at", new Date(Date.now() - days * 86_400_000).toISOString());
       const { data, error } = await query
-        // New offers first; among those found in the same check, the most recently posted first.
-        .order("first_seen_at", { ascending: false })
+        // Posting date controls chronology across every filter and page; unknown dates go last.
         .order("posted_at", { ascending: false, nullsFirst: false })
+        .order("first_seen_at", { ascending: false })
         .order("id", { ascending: false })
         .range(pageParam, pageParam + PAGE_SIZE - 1);
       if (error) throw error;

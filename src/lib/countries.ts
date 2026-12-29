@@ -47,6 +47,12 @@ export function flagOf(place: string): string | null {
   return isCountry(place) || place === LATAM ? COUNTRY_FLAGS[place] : null;
 }
 
+/** Keep all places, but show the selected country's flag first without changing stored data. */
+export function countriesForDisplay(countries: readonly string[], selectedCountry?: string): string[] {
+  if (!selectedCountry || !countries.includes(selectedCountry)) return [...countries];
+  return [selectedCountry, ...countries.filter((country) => country !== selectedCountry)];
+}
+
 /** Other spellings of a country's own name. */
 export const COUNTRY_ALIASES: Partial<Record<Country, string[]>> = {
   Brazil: ["Brasil"],

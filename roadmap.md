@@ -12,3 +12,7 @@
 - [x] Add a contract-type filter from job-board data
 - [x] Verify the new filters keep offers ordered newest to oldest
 - [x] Roll back full width; keep centered containers with slightly larger text
+- [x] Prioritize the selected country's flag on multi-country offers
+- [x] Order by posting date and verify every country with offers, combined filters, and pagination
+- [x] Add Companies beside Offers on the homepage and change Browse offers to Get started →
+- [x] Check whether Free-plan allowances can support hourly updates using recorded running costs

@@ -26,11 +26,16 @@ const STEPS = [
 function Index() {
   return (
     <div className="min-h-screen bg-background">
-      <header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-6">
+      <header className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-6">
         <span className="font-display text-2xl text-foreground">Job Watcher</span>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/dashboard">💼 Offers</Link>
-        </Button>
+        <nav className="flex gap-2" aria-label="Main">
+          <Button asChild variant="outline" size="sm">
+            <Link to="/dashboard">💼 Offers</Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/companies">🏢 Companies</Link>
+          </Button>
+        </nav>
       </header>
 
       <main className="mx-auto max-w-5xl px-6 pb-24 pt-12 sm:pt-20">
@@ -44,7 +49,7 @@ function Index() {
         <div className="mt-8">
           <Button asChild size="lg">
             <Link to="/dashboard">
-              Browse offers <ArrowRight className="size-4" />
+              Get started <ArrowRight className="size-4" />
             </Link>
           </Button>
         </div>
